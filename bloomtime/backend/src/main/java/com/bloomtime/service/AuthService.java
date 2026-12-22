@@ -1,0 +1,65 @@
+package com.bloomtime.service;
+
+import com.bloomtime.dto.AuthResponse;
+import com.bloomtime.dto.LoginRequest;
+import com.bloomtime.dto.RegisterRequest;
+import com.bloomtime.dto.UserResponse;
+import com.bloomtime.entity.User;
+import com.bloomtime.exception.ConflictException;
+import com.bloomtime.exception.ResourceNotFoundException;
+import com.bloomtime.exception.UnauthorizedException;
+import com.bloomtime.repository.UserRepository;
+import com.bloomtime.security.JwtService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
+
+@Service
+@Transactional(readOnly = true)
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("An account with this email already exists.");
+        }
+
+        String displayName = request.displayName().trim();
+        String passwordHash = passwordEncoder.encode(request.password());
+        User saved = userRepository.save(new User(displayName, normalizedEmail, passwordHash));
+        String token = jwtService.generateToken(saved.getId(), saved.getEmail());
+        return new AuthResponse(token, UserResponse.from(saved));
+    }
+
+    public AuthResponse login(LoginRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+                .orElseThrow(() -> new UnauthorizedException("Invalid email or password."));
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Invalid email or password.");
+        }
+
+        String token = jwtService.generateToken(user.getId(), user.getEmail());
+        return new AuthResponse(token, UserResponse.from(user));
+    }
+
+    public UserResponse getProfile(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
+        return UserResponse.from(user);
+    }
+}

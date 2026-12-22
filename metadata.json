@@ -1,0 +1,6 @@
+{
+  "name": "BloomTime",
+  "description": "BloomTime Phase 1 full-stack workspace with Java 21 Spring Boot backend, PostgreSQL config, and React Vite frontend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

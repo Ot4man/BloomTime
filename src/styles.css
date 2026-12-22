@@ -1,0 +1,287 @@
+@import url('https://fonts.googleapis.com/icon?family=Material+Icons');
+@import "tailwindcss";
+
+:root {
+  /* BloomTime Storybook Botanical Palette */
+  --bloom-forest: #49634D;
+  --bloom-moss: #718F43;
+  --bloom-meadow: #A4C765;
+  --bloom-sage: #A8BFA0;
+  --bloom-cream: #FFF5DF;
+  --bloom-parchment: #F4E7CA;
+  --bloom-blossom: #F3B8CB;
+  --bloom-lavender: #C8B6DF;
+  --bloom-earth: #927052;
+  --bloom-ink: #35452E;
+  --bloom-ink-soft: #5A6B4F;
+  --bloom-line: rgba(53, 69, 46, 0.22);
+  --bloom-shadow: 0 6px 20px rgba(53, 69, 46, 0.12), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+
+  /* Backwards-compatible aliases */
+  --sage: var(--bloom-sage);
+  --pink: var(--bloom-blossom);
+  --cream: var(--bloom-cream);
+  --lavender: var(--bloom-lavender);
+  --forest: var(--bloom-forest);
+  --ink: var(--bloom-ink);
+  --muted: var(--bloom-ink-soft);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bloom-cream);
+}
+
+body {
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--bloom-cream);
+  color: var(--bloom-ink);
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hand-painted storybook panel & journal surfaces */
+.storybook-panel {
+  background-color: rgba(255, 245, 223, 0.94);
+  border: 1.5px solid rgba(53, 69, 46, 0.24);
+  box-shadow: 0 6px 18px rgba(53, 69, 46, 0.13), 0 1px 0 rgba(255, 255, 255, 0.65) inset;
+  backdrop-filter: blur(8px);
+}
+
+.storybook-card {
+  background-color: #FFF9EB;
+  border: 1.5px solid rgba(53, 69, 46, 0.18);
+  box-shadow: 0 4px 14px rgba(53, 69, 46, 0.08);
+}
+
+.storybook-parchment {
+  background-color: var(--bloom-parchment);
+  background-image:
+    radial-gradient(rgba(146, 112, 82, 0.08) 1px, transparent 0),
+    radial-gradient(rgba(113, 143, 67, 0.06) 1px, transparent 0);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.storybook-btn-primary {
+  background-color: var(--bloom-moss);
+  color: #FFF5DF;
+  border: 1.5px solid var(--bloom-ink);
+  box-shadow: 0 2px 0 rgba(53, 69, 46, 0.28);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+
+.storybook-btn-primary:hover:not(:disabled) {
+  background-color: var(--bloom-forest);
+  transform: translateY(-1px);
+}
+
+.storybook-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Environmental Storybook Animations */
+@keyframes gentleSway {
+  0%, 100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes bloomPop {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.65;
+  }
+  65% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes petalFloat {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(115px) translateX(28px) rotate(170deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cherryDrift {
+  0% {
+    transform: translate3d(-4vw, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.82;
+  }
+  50% {
+    transform: translate3d(6vw, 44vh, 0) rotate(150deg);
+    opacity: 0.72;
+  }
+  88% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(16vw, 102vh, 0) rotate(320deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sunlightPulse {
+  0%, 100% {
+    opacity: 0.24;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+@keyframes plantBounce {
+  0% {
+    transform: scale(0.35) translateY(-10px);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.12) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes campusBreeze {
+  0%, 100% {
+    transform: rotate(-2.1deg);
+  }
+  50% {
+    transform: rotate(2.1deg);
+  }
+}
+
+@keyframes butterflyDriftA {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.82;
+  }
+  25% {
+    transform: translate(26px, -14px) scale(0.95);
+    opacity: 0.94;
+  }
+  50% {
+    transform: translate(52px, -4px) scale(1.04);
+    opacity: 0.88;
+  }
+  75% {
+    transform: translate(22px, 10px) scale(0.92);
+    opacity: 0.78;
+  }
+}
+
+@keyframes butterflyDriftB {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.9);
+    opacity: 0.76;
+  }
+  33% {
+    transform: translate(-30px, -12px) scale(1);
+    opacity: 0.92;
+  }
+  66% {
+    transform: translate(-10px, 12px) scale(0.88);
+    opacity: 0.82;
+  }
+}
+
+@keyframes wingFlutter {
+  0%, 100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.35);
+  }
+}
+
+.animate-sway {
+  transform-origin: 90px 150px;
+  animation: gentleSway 5.5s ease-in-out infinite;
+}
+
+.animate-campus-sway {
+  transform-origin: 50% 92%;
+  animation: campusBreeze 4.8s ease-in-out infinite;
+}
+
+.animate-plant-pop {
+  transform-origin: 50% 92%;
+  animation: plantBounce 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-butterfly-a {
+  animation: butterflyDriftA 14s ease-in-out infinite;
+}
+
+.animate-butterfly-b {
+  animation: butterflyDriftB 17s ease-in-out infinite;
+}
+
+.animate-wing {
+  transform-origin: center;
+  animation: wingFlutter 0.42s ease-in-out infinite;
+}
+
+.animate-bloom {
+  transform-origin: 90px 90px;
+  animation: bloomPop 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-petal {
+  animation: petalFloat 3.4s ease-in-out infinite;
+}
+
+.animate-cherry-drift {
+  animation: cherryDrift 14s linear infinite;
+}
+
+.animate-sunlight {
+  animation: sunlightPulse 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sway,
+  .animate-campus-sway,
+  .animate-plant-pop,
+  .animate-butterfly-a,
+  .animate-butterfly-b,
+  .animate-wing,
+  .animate-bloom,
+  .animate-petal,
+  .animate-cherry-drift,
+  .animate-sunlight {
+    animation: none;
+  }
+}
