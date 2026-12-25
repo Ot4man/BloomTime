@@ -16,8 +16,8 @@ import { computeIsoGardenLevel } from '../../core/isometric-world';
           <p class="font-mono-num text-lg font-semibold leading-tight text-[#35452E]">{{ xp() }} XP</p>
         </div>
         <span class="inline-flex items-center gap-1 text-[10px] font-medium text-[#5A6B4F]">
-          <mat-icon class="!h-[12px] !w-[12px] !text-[12px] text-[#718F43]">save</mat-icon>
-          Local
+          <mat-icon class="!h-[12px] !w-[12px] !text-[12px] text-[#718F43]">cloud_done</mat-icon>
+          Cloud
         </span>
       </div>
 
@@ -55,7 +55,7 @@ export class IsoStatusPanel {
 
   protected readonly saveLabel = computed(() => {
     const raw = this.lastSavedAt();
-    if (!raw) return 'Temporary localStorage · Empty start';
-    return 'Saved in localStorage (Phase 1)';
+    if (!raw) return 'Synced to your BloomTime account';
+    return `Synced ${new Date(raw).toLocaleTimeString()}`;
   });
 }

@@ -30,6 +30,28 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/statistics').then((m) => m.StatisticsPage),
   },
   {
+    path: 'marketplace',
+    data: { inventoryOnly: false },
+    loadComponent: () => import('./pages/marketplace').then((m) => m.MarketplacePage),
+  },
+  {
+    path: 'inventory',
+    data: { inventoryOnly: true },
+    loadComponent: () => import('./pages/marketplace').then((m) => m.MarketplacePage),
+  },
+  {
+    path: 'shared-gardens',
+    loadComponent: () => import('./pages/shared-gardens').then((m) => m.SharedGardensPage),
+  },
+  {
+    path: 'shared-gardens/:id',
+    loadComponent: () => import('./pages/shared-garden-details').then((m) => m.SharedGardenDetailsPage),
+  },
+  {
+    path: 'session-history',
+    loadComponent: () => import('./pages/session-history').then((m) => m.SessionHistoryPage),
+  },
+  {
     path: '**',
     redirectTo: '',
   },

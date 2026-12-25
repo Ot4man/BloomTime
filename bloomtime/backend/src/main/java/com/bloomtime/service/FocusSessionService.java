@@ -29,15 +29,18 @@ public class FocusSessionService {
     private final FocusSessionRepository sessionRepository;
     private final FlowerRepository flowerRepository;
     private final UserRepository userRepository;
+    private final EconomyService economyService;
 
     public FocusSessionService(
             FocusSessionRepository sessionRepository,
             FlowerRepository flowerRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            EconomyService economyService
     ) {
         this.sessionRepository = sessionRepository;
         this.flowerRepository = flowerRepository;
         this.userRepository = userRepository;
+        this.economyService = economyService;
     }
 
     public List<FocusSessionResponse> findAllForUser(Long userId) {
@@ -59,25 +62,28 @@ public class FocusSessionService {
             throw new IllegalArgumentException("Duration must be 5, 15, or 25 minutes.");
         }
 
+        User user = lockUser(userId);
         sessionRepository.findFirstByUserIdAndStatusInOrderByCreatedAtDesc(userId, ACTIVE_STATUSES)
                 .ifPresent(active -> {
                     throw new ConflictException(
-                            "A focus session is already active (id=" + active.getId() + "). Finish or reset it first."
+                            "A focus session is already active. Finish or cancel it first."
                     );
                 });
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
         Flower flower = flowerRepository.findById(request.flowerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Flower not found with id: " + request.flowerId()));
 
         FocusSession session = new FocusSession(user, flower, request.durationMinutes(), Instant.now());
+        if (request.taskName() != null && !request.taskName().isBlank()) {
+            session.setTaskName(request.taskName().strip());
+        }
         FocusSession saved = sessionRepository.save(session);
         return FocusSessionResponse.from(saved, 0L);
     }
 
     @Transactional
     public FocusSessionResponse pause(Long id, Long userId) {
+        lockUser(userId);
         FocusSession session = getOwnedOrThrow(id, userId);
         if (session.getStatus() != SessionStatus.RUNNING) {
             throw new ConflictException("Only a running session can be paused.");
@@ -93,6 +99,7 @@ public class FocusSessionService {
 
     @Transactional
     public FocusSessionResponse resume(Long id, Long userId) {
+        lockUser(userId);
         FocusSession session = getOwnedOrThrow(id, userId);
         if (session.getStatus() != SessionStatus.PAUSED) {
             throw new ConflictException("Only a paused session can be resumed.");
@@ -107,9 +114,10 @@ public class FocusSessionService {
 
     @Transactional
     public FocusSessionResponse reset(Long id, Long userId) {
+        lockUser(userId);
         FocusSession session = getOwnedOrThrow(id, userId);
-        if (session.getStatus() == SessionStatus.COMPLETED) {
-            throw new ConflictException("Completed sessions cannot be reset.");
+        if (!ACTIVE_STATUSES.contains(session.getStatus())) {
+            throw new ConflictException("Only active sessions can be reset.");
         }
 
         session.setElapsedSeconds(0L);
@@ -122,6 +130,7 @@ public class FocusSessionService {
 
     @Transactional
     public FocusSessionResponse complete(Long id, Long userId) {
+        lockUser(userId);
         FocusSession session = getOwnedOrThrow(id, userId);
         if (session.getStatus() == SessionStatus.COMPLETED) {
             return FocusSessionResponse.from(session, session.getElapsedSeconds());
@@ -130,6 +139,9 @@ public class FocusSessionService {
         Instant now = Instant.now();
         long elapsed = computeElapsedSeconds(session, now);
         long totalSeconds = session.getDurationMinutes() * 60L;
+        if (!ACTIVE_STATUSES.contains(session.getStatus()) || elapsed < totalSeconds) {
+            throw new ConflictException("Finish the full focus duration before completing the session.");
+        }
 
         session.setElapsedSeconds(totalSeconds);
         session.setStartedAt(null);
@@ -137,7 +149,29 @@ public class FocusSessionService {
         session.setStatus(SessionStatus.COMPLETED);
 
         FocusSession saved = sessionRepository.save(session);
-        return FocusSessionResponse.from(saved, Math.max(elapsed, totalSeconds));
+        economyService.awardFocusCompletion(userId, id, session.getDurationMinutes());
+        return FocusSessionResponse.from(saved, totalSeconds);
+    }
+
+    @Transactional
+    public FocusSessionResponse cancel(Long id, Long userId) {
+        lockUser(userId);
+        FocusSession session = getOwnedOrThrow(id, userId);
+        if (session.getStatus() == SessionStatus.CANCELLED) {
+            return FocusSessionResponse.from(session, session.getElapsedSeconds());
+        }
+        if (!ACTIVE_STATUSES.contains(session.getStatus())) {
+            throw new ConflictException("Only active sessions can be cancelled.");
+        }
+        session.setElapsedSeconds(computeElapsedSeconds(session, Instant.now()));
+        session.setStartedAt(null);
+        session.setStatus(SessionStatus.CANCELLED);
+        return FocusSessionResponse.from(session, session.getElapsedSeconds());
+    }
+
+    private User lockUser(Long userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
     }
 
     private long computeElapsedSeconds(FocusSession session, Instant now) {

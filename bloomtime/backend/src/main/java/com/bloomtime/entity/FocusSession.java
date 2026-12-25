@@ -47,6 +47,9 @@ public class FocusSession {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "task_name", length = 120)
+    private String taskName;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -60,6 +63,14 @@ public class FocusSession {
         this.elapsedSeconds = 0L;
         this.status = SessionStatus.RUNNING;
         this.startedAt = startedAt;
+    }
+
+    public String getTaskName() {
+        return taskName;
+    }
+
+    public void setTaskName(String taskName) {
+        this.taskName = taskName;
     }
 
     @PrePersist

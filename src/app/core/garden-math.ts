@@ -1,9 +1,9 @@
 import type { Flower } from './flowers';
 
-export type SessionStatus = 'RUNNING' | 'PAUSED' | 'COMPLETED';
+export type SessionStatus = 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 
 export interface FocusSession {
-  id: string;
+  id: number;
   flowerId: number;
   durationMinutes: 5 | 15 | 25;
   elapsedSeconds: number;
@@ -11,6 +11,8 @@ export interface FocusSession {
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
+  taskName?: string | null;
+  serverTime?: string;
 }
 
 export interface GrowthStage {

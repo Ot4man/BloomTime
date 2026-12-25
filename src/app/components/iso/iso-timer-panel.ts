@@ -2,19 +2,21 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   PLATFORM_ID,
   computed,
   inject,
   output,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 
 type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
 
 @Component({
   selector: 'app-iso-timer-panel',
-  imports: [MatIconModule],
+  imports: [RouterLink, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="storybook-panel w-[248px] rounded-2xl p-3">
@@ -110,7 +112,7 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
           }
         </div>
         <p class="mt-2 text-[10px] leading-snug text-[#5A6B4F]">
-          Preview timer · XP rewards link in Phase 2
+          Quick timer · Use <a routerLink="/focus" class="font-semibold text-[#49634D] underline">Focus Timer</a> for saved XP &amp; coins
         </p>
       }
     </div>
@@ -118,6 +120,7 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
 })
 export class IsoTimerPanel {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly destroyRef = inject(DestroyRef);
   readonly sessionPreviewNotice = output<string>();
 
   protected readonly durations: (5 | 15 | 25)[] = [5, 15, 25];
@@ -131,7 +134,7 @@ export class IsoTimerPanel {
 
   constructor() {
     if (this.isBrowser) {
-      window.setInterval(() => {
+      const intervalId = window.setInterval(() => {
         const now = Date.now();
         this.nowTick.set(now);
         if (this.timerState() === 'RUNNING' && this.startedAtMs !== null) {
@@ -145,11 +148,12 @@ export class IsoTimerPanel {
             this.accumulatedSec = 0;
             this.remainingSeconds.set(total);
             this.sessionPreviewNotice.emit(
-              `Focus block finished! (Reward economy activates in Phase 2.)`,
+              'Focus block finished! Use Focus Timer to save sessions and earn rewards.',
             );
           }
         }
       }, 500);
+      this.destroyRef.onDestroy(() => window.clearInterval(intervalId));
     }
   }
 

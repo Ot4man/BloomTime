@@ -58,6 +58,9 @@ import { GardenStore } from './core/garden.store';
               >
                 Statistics
               </a>
+              <a routerLink="/marketplace" routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2" class="whitespace-nowrap transition-colors hover:text-[#35452E]">Marketplace</a>
+              <a routerLink="/shared-gardens" routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2" class="whitespace-nowrap transition-colors hover:text-[#35452E]">Shared</a>
+              <a routerLink="/session-history" routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2" class="whitespace-nowrap transition-colors hover:text-[#35452E]">History</a>
             </nav>
 
             <div class="flex items-center gap-2 shrink-0">
@@ -97,6 +100,9 @@ import { GardenStore } from './core/garden.store';
               <a routerLink="/focus" (click)="closeMobileMenu()" class="py-1">Focus Timer</a>
               <a routerLink="/collection" (click)="closeMobileMenu()" class="py-1">Collection</a>
               <a routerLink="/stats" (click)="closeMobileMenu()" class="py-1">Statistics</a>
+              <a routerLink="/marketplace" (click)="closeMobileMenu()" class="py-1">Marketplace</a>
+              <a routerLink="/shared-gardens" (click)="closeMobileMenu()" class="py-1">Shared Gardens</a>
+              <a routerLink="/session-history" (click)="closeMobileMenu()" class="py-1">Focus History</a>
               @if (store.isAuthenticated()) {
                 <button type="button" (click)="signOut()" class="py-1 text-left">Sign Out</button>
               } @else {
@@ -155,7 +161,16 @@ export class App {
 
   protected signOut(): void {
     this.closeMobileMenu();
-    this.store.logout();
-    void this.router.navigateByUrl('/');
+    void this.finishSignOut();
+  }
+
+  private async finishSignOut(): Promise<void> {
+    try {
+      await this.store.logout();
+    } catch (error) {
+      console.error('Could not clear the BloomTime browser session.', error);
+    } finally {
+      await this.router.navigateByUrl('/');
+    }
   }
 }

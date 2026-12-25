@@ -42,7 +42,6 @@ export interface PlantDefinition {
   description: string;
   accentColor: string;
   starterCount: number;
-  lockedInPhase1: boolean;
 }
 
 export interface Point2D {
@@ -72,6 +71,15 @@ export const CAMPUS_ISO_BASIS: IsoBasis = {
   uy: 11.2,
   vx: -26,
   vy: 11.2,
+};
+
+export const PERSONAL_ISO_BASIS: IsoBasis = {
+  originX: WORLD_WIDTH / 2,
+  originY: 116,
+  ux: 34,
+  uy: 15,
+  vx: -34,
+  vy: 15,
 };
 
 export const GRID_COLS = 28;
@@ -140,6 +148,8 @@ export interface PlantedObject {
   col: number;
   footprint: 1 | 2;
   plantedAt: string;
+  contributorId?: number;
+  contributorName?: string;
 }
 
 export interface GardenSaveState {
@@ -152,8 +162,6 @@ export interface GardenSaveState {
   lastSavedAt: string | null;
 }
 
-export const GARDEN_STORAGE_KEY = 'bloomtime_isometric_phase1_v1';
-
 export const PLANT_CATALOG: PlantDefinition[] = [
   // Flowers (1x1)
   {
@@ -165,7 +173,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Bright meadow petals earned in a 5-minute sprint.',
     accentColor: '#F2BE3E',
     starterCount: 4,
-    lockedInPhase1: false,
   },
   {
     id: 'tulip',
@@ -176,7 +183,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Blush spring cup suited for 15-minute focus blocks.',
     accentColor: '#E98DA9',
     starterCount: 3,
-    lockedInPhase1: false,
   },
   {
     id: 'lavender',
@@ -187,7 +193,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Calm purple spikes for deep reading and notes.',
     accentColor: '#A187CA',
     starterCount: 3,
-    lockedInPhase1: false,
   },
   {
     id: 'rose',
@@ -198,7 +203,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Classic cottagecore bloom for full 25-minute sessions.',
     accentColor: '#D97396',
     starterCount: 2,
-    lockedInPhase1: false,
   },
   {
     id: 'sunflower',
@@ -209,7 +213,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Tall golden blossom rewarding sustained focus.',
     accentColor: '#F0B62E',
     starterCount: 2,
-    lockedInPhase1: false,
   },
   {
     id: 'orchid',
@@ -220,7 +223,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Delicate violet bloom unlocked at 30 XP.',
     accentColor: '#B978C6',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'lily',
@@ -231,7 +233,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Cream storybook lily unlocked at 35 XP.',
     accentColor: '#FFF5DF',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'hydrangea',
@@ -242,7 +243,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Lush pastel cluster unlocked at 40 XP.',
     accentColor: '#C8B6DF',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'poppy',
@@ -253,7 +253,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Warm coral meadow poppy unlocked at 20 XP.',
     accentColor: '#E57A66',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'lotus',
@@ -264,7 +263,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Serene pastel blossom unlocked at 45 XP.',
     accentColor: '#F3B8CB',
     starterCount: 0,
-    lockedInPhase1: true,
   },
 
   // Trees (2x2 multi-tile occupancy supported)
@@ -277,7 +275,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Signature pink blossom tree for YouCode lawns (2×2 tiles).',
     accentColor: '#F3B8CB',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'oak',
@@ -288,7 +285,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Shady campus oak requiring a 2×2 grass patch.',
     accentColor: '#718F43',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'olive',
@@ -299,7 +295,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Moroccan silvery-green olive tree (2×2 tiles).',
     accentColor: '#A8BFA0',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'lemon',
@@ -310,7 +305,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Sunlit citrus tree with bright lemons (2×2 tiles).',
     accentColor: '#F2CA46',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'apple',
@@ -321,7 +315,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Cozy orchard tree with ruby apples (2×2 tiles).',
     accentColor: '#D4655C',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'japanese_maple',
@@ -332,7 +325,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Warm coral-crimson maple centerpiece (2×2 tiles).',
     accentColor: '#D46A56',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'willow',
@@ -343,7 +335,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Soft cascading meadow willow (2×2 tiles).',
     accentColor: '#9BB87A',
     starterCount: 0,
-    lockedInPhase1: true,
   },
 
   // Future Decorations (locked preview items)
@@ -356,7 +347,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Cozy wooden seating unlocked at 60 XP.',
     accentColor: '#927052',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'lantern',
@@ -367,7 +357,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Vintage evening path glow unlocked at 45 XP.',
     accentColor: '#E6B45A',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'fountain',
@@ -378,7 +367,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Calming courtyard centerpiece unlocked at 180 XP.',
     accentColor: '#89BAC8',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'stone_path',
@@ -389,7 +377,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Hand-laid stepping stones unlocked at 30 XP.',
     accentColor: '#B5AEA3',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'fence',
@@ -400,7 +387,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Charming cottage picket fence unlocked at 35 XP.',
     accentColor: '#927052',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'mushroom',
@@ -411,7 +397,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Storybook spotted mushrooms unlocked at 25 XP.',
     accentColor: '#D66D5E',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'butterfly',
@@ -422,7 +407,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Fluttering pastel companions unlocked at 75 XP.',
     accentColor: '#C8B6DF',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'pond',
@@ -433,7 +417,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Peaceful lily pond unlocked at 220 XP.',
     accentColor: '#6EA8B8',
     starterCount: 0,
-    lockedInPhase1: true,
   },
   {
     id: 'flower_pot',
@@ -444,7 +427,6 @@ export const PLANT_CATALOG: PlantDefinition[] = [
     description: 'Terracotta potted blossoms unlocked at 20 XP.',
     accentColor: '#C9835D',
     starterCount: 0,
-    lockedInPhase1: true,
   },
 ];
 
@@ -617,6 +599,9 @@ export function getFootprintCoords(row: number, col: number, footprint: 1 | 2): 
 export function buildTerrainTiles(
   plantedObjects: PlantedObject[] = [],
   basis: IsoBasis = CAMPUS_ISO_BASIS,
+  rows = GRID_ROWS,
+  cols = GRID_COLS,
+  terrainMask: string[] = basis === CAMPUS_ISO_BASIS ? CAMPUS_TERRAIN_MASK : [],
 ): IsoTile[] {
   const occupiedMap = new Map<string, string>();
   for (const obj of plantedObjects) {
@@ -626,14 +611,16 @@ export function buildTerrainTiles(
   }
 
   const tiles: IsoTile[] = [];
-  for (let row = 0; row < GRID_ROWS; row++) {
-    for (let col = 0; col < GRID_COLS; col++) {
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
       const center = gridToScreen(row, col, basis);
-      const maskRow = CAMPUS_TERRAIN_MASK[row];
+      const maskRow = terrainMask[row];
       const terrain =
-        basis === CAMPUS_ISO_BASIS && maskRow && maskRow[col]
+        maskRow && maskRow[col]
           ? decodeMaskChar(maskRow[col])
-          : classifyTerrainAtWorldPoint(center.x, center.y);
+          : basis === CAMPUS_ISO_BASIS
+            ? classifyTerrainAtWorldPoint(center.x, center.y)
+            : 'GRASS';
       const plantedObjectId = occupiedMap.get(`${row}_${col}`) ?? null;
       const occupied = plantedObjectId !== null;
       const available = terrain === 'GRASS';
@@ -716,51 +703,4 @@ export function computeIsoGardenLevel(xp: number): { level: number; title: strin
   if (xp >= 100) return { level: 3, title: 'Botanist', progressPct: Math.round(((xp - 100) / 100) * 100) };
   if (xp >= 30) return { level: 2, title: 'Gardener', progressPct: Math.round(((xp - 30) / 70) * 100) };
   return { level: 1, title: 'Seedling', progressPct: Math.round((xp / 30) * 100) };
-}
-
-export function loadGardenState(): GardenSaveState {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return createInitialGardenState();
-  }
-  try {
-    const raw = window.localStorage.getItem(GARDEN_STORAGE_KEY);
-    if (!raw) return createInitialGardenState();
-    const parsed = JSON.parse(raw) as Partial<GardenSaveState>;
-    if (parsed.version !== 1 || !Array.isArray(parsed.plantedObjects) || typeof parsed.inventory !== 'object') {
-      return createInitialGardenState();
-    }
-    return {
-      version: 1,
-      xp: typeof parsed.xp === 'number' ? parsed.xp : 0,
-      focusMinutes: typeof parsed.focusMinutes === 'number' ? parsed.focusMinutes : 0,
-      sessionsCompleted: typeof parsed.sessionsCompleted === 'number' ? parsed.sessionsCompleted : 0,
-      inventory: parsed.inventory ?? {},
-      plantedObjects: parsed.plantedObjects.filter(
-        (obj): obj is PlantedObject =>
-          Boolean(obj) &&
-          typeof obj.id === 'string' &&
-          typeof obj.plantId === 'string' &&
-          typeof obj.row === 'number' &&
-          typeof obj.col === 'number',
-      ),
-      lastSavedAt: typeof parsed.lastSavedAt === 'string' ? parsed.lastSavedAt : null,
-    };
-  } catch {
-    return createInitialGardenState();
-  }
-}
-
-export function saveGardenState(state: GardenSaveState): GardenSaveState {
-  const stamped: GardenSaveState = {
-    ...state,
-    lastSavedAt: new Date().toISOString(),
-  };
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(GARDEN_STORAGE_KEY, JSON.stringify(stamped));
-    } catch {
-      // Ignore storage quota / privacy mode errors cleanly
-    }
-  }
-  return stamped;
 }

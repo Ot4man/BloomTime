@@ -79,4 +79,9 @@ public class FocusSessionController {
     ) {
         return sessionService.complete(id, userId);
     }
+
+    @PatchMapping("/{id}/cancel")
+    public FocusSessionResponse cancel(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
+        return sessionService.cancel(id, userId);
+    }
 }

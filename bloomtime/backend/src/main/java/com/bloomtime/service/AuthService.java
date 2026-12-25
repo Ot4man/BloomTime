@@ -23,11 +23,14 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final PersonalGardenService gardens;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       PersonalGardenService gardens) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.gardens = gardens;
     }
 
     @Transactional
@@ -40,6 +43,7 @@ public class AuthService {
         String displayName = request.displayName().trim();
         String passwordHash = passwordEncoder.encode(request.password());
         User saved = userRepository.save(new User(displayName, normalizedEmail, passwordHash));
+        gardens.provision(saved.getId());
         String token = jwtService.generateToken(saved.getId(), saved.getEmail());
         return new AuthResponse(token, UserResponse.from(saved));
     }

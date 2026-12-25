@@ -12,11 +12,14 @@ public record FocusSessionResponse(
         int durationMinutes,
         long totalDurationSeconds,
         long elapsedSeconds,
+        long accumulatedElapsedSeconds,
         double growthPercentage,
         SessionStatus status,
         Instant startedAt,
         Instant completedAt,
-        Instant createdAt
+        Instant createdAt,
+        String taskName,
+        Instant serverTime
 ) {
     public static FocusSessionResponse from(FocusSession session, long effectiveElapsedSeconds) {
         long totalSeconds = session.getDurationMinutes() * 60L;
@@ -30,11 +33,14 @@ public record FocusSessionResponse(
                 session.getDurationMinutes(),
                 totalSeconds,
                 clamped,
+                session.getElapsedSeconds(),
                 Math.round(growth * 10.0) / 10.0,
                 session.getStatus(),
                 session.getStartedAt(),
                 session.getCompletedAt(),
-                session.getCreatedAt()
+                session.getCreatedAt(),
+                session.getTaskName(),
+                Instant.now()
         );
     }
 }

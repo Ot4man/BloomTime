@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { GardenStore } from '../core/garden.store';
 import { validateLogin, validateRegistration } from '../core/auth-validation';
@@ -161,8 +161,7 @@ import { FlowerSvg } from '../components/flower-svg';
         </form>
 
         <p class="mt-6 text-center text-xs text-[#5A6B4F]">
-          Preview accounts live in server memory. The full Spring Boot + PostgreSQL auth setup is
-          ready in <code class="font-mono-num text-[#49634D]">bloomtime/backend/</code>.
+          Your account, focus sessions, and garden progress are saved securely to your BloomTime account.
         </p>
 
         <div class="mt-4 text-center">
@@ -177,6 +176,7 @@ import { FlowerSvg } from '../components/flower-svg';
 export class AuthPage {
   private readonly store = inject(GardenStore);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly mode = signal<'register' | 'login'>('register');
   protected readonly showPassword = signal(false);
@@ -215,7 +215,11 @@ export class AuthPage {
       } else {
         await this.store.login(email, password);
       }
-      await this.router.navigateByUrl('/garden');
+      const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
+      const destination = returnTo?.startsWith('/') && !returnTo.startsWith('//')
+        ? returnTo
+        : '/garden';
+      await this.router.navigateByUrl(destination);
     } catch (err) {
       this.errorMessage.set(
         err instanceof Error ? err.message : 'Unable to complete sign-in.',

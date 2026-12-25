@@ -114,7 +114,7 @@ import { IsoPlantSvg } from './iso-plant-svg';
         </div>
       }
       <p class="mt-1.5 text-[10px] text-[#5A6B4F]">
-        Starter seeds included for Phase 1 testing.
+        Purchase more items in the marketplace or earn coins by focusing.
       </p>
     </div>
   `,

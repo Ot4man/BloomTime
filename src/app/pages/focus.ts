@@ -99,6 +99,19 @@ import { FlowerSvg } from '../components/flower-svg';
 
         <!-- Duration Picker (when idle) -->
         @if (!store.activeSession()) {
+          <label for="focus-task-name" class="mt-6 block w-full max-w-xs text-left text-xs font-semibold text-[#5A6B4F]">
+            What are you focusing on? <span class="font-normal">(optional)</span>
+          </label>
+          <input
+            id="focus-task-name"
+            type="text"
+            maxlength="120"
+            [value]="taskName()"
+            (input)="onTaskNameInput($event)"
+            placeholder="e.g. Review biology notes"
+            class="mt-1 w-full max-w-xs rounded-xl border border-[#35452E]/20 bg-[#FFFDF8] px-4 py-2 text-sm text-[#35452E] outline-none focus:border-[#718F43]"
+          />
+
           <div class="mt-7 flex flex-wrap items-center justify-center gap-2">
             @for (mins of durations; track mins) {
               <button
@@ -141,6 +154,7 @@ import { FlowerSvg } from '../components/flower-svg';
           @if (!store.activeSession() && !store.isAuthenticated()) {
             <a
               routerLink="/auth"
+              [queryParams]="{ returnTo: '/focus' }"
               class="storybook-btn-primary inline-flex items-center gap-2 rounded-full px-8 py-3 text-sm font-semibold"
             >
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">person_add</mat-icon>
@@ -190,6 +204,14 @@ import { FlowerSvg } from '../components/flower-svg';
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">restart_alt</mat-icon>
               Reset
             </button>
+            <button
+              type="button"
+              (click)="cancel()"
+              class="inline-flex items-center gap-2 rounded-full border border-[#7B2E43]/30 bg-[#F3B8CB]/55 px-6 py-3 text-sm font-semibold text-[#58263A] transition-colors hover:bg-[#F3B8CB]"
+            >
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">cancel</mat-icon>
+              Cancel session
+            </button>
           }
         </div>
 
@@ -197,6 +219,10 @@ import { FlowerSvg } from '../components/flower-svg';
           <p class="mt-4 text-sm text-[#7B2E43]" role="alert">{{ store.syncError() }}</p>
         }
       </div>
+
+      <p class="mt-6 text-center text-sm">
+        <a routerLink="/session-history" class="font-semibold text-[#49634D] underline">View focus history</a>
+      </p>
 
       <!-- Five-stage track beneath timer -->
       <div class="mx-auto mt-10 grid max-w-2xl grid-cols-5 gap-2 text-center">
@@ -250,6 +276,7 @@ export class FocusPage {
   protected readonly store = inject(GardenStore);
   protected readonly durations: (5 | 15 | 25)[] = [5, 15, 25];
   protected readonly durationMinutes = signal<5 | 15 | 25>(25);
+  protected readonly taskName = signal('');
   protected readonly circumference = 2 * Math.PI * 110;
 
   protected readonly stageLabels = [
@@ -358,8 +385,15 @@ export class FocusPage {
     this.store.selectFlower(flowerId);
   }
 
+  protected onTaskNameInput(event: Event): void {
+    const input = event.target;
+    if (input instanceof HTMLInputElement) {
+      this.taskName.set(input.value);
+    }
+  }
+
   protected start(): void {
-    void this.store.startSession(this.store.selectedFlowerId(), this.durationMinutes());
+    void this.store.startSession(this.store.selectedFlowerId(), this.durationMinutes(), this.taskName());
   }
 
   protected pause(): void {
@@ -375,5 +409,10 @@ export class FocusPage {
   protected reset(): void {
     const active = this.store.activeSession();
     if (active) void this.store.resetSession(active.id);
+  }
+
+  protected cancel(): void {
+    const active = this.store.activeSession();
+    if (active) void this.store.cancelSession(active.id);
   }
 }

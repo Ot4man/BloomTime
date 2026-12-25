@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { BloomtimeApiError, BloomtimeApiService } from './bloomtime-api.service';
 import { BLOOM_FLOWERS, type Flower } from './flowers';
 import {
   computeElapsedSeconds,
@@ -8,7 +9,7 @@ import {
 } from './garden-math';
 
 export interface AuthUser {
-  id: string;
+  id: number;
   displayName: string;
   email: string;
   createdAt: string;
@@ -23,11 +24,14 @@ interface AuthResponsePayload {
 export class GardenStore {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
+  private readonly api = inject(BloomtimeApiService);
 
   // Hold the Bearer access token strictly in memory (never in localStorage or sessionStorage).
   private readonly authToken = signal<string | null>(null);
+  private completingSessionId: number | null = null;
   readonly currentUser = signal<AuthUser | null>(null);
   readonly isAuthenticated = computed(() => Boolean(this.authToken() && this.currentUser()));
+  readonly restoringSession = signal<boolean>(true);
 
   readonly flowers = signal<Flower[]>(BLOOM_FLOWERS);
   readonly sessions = signal<FocusSession[]>([]);
@@ -58,13 +62,14 @@ export class GardenStore {
 
   constructor() {
     if (this.isBrowser) {
+      void this.restoreSession();
       window.setInterval(() => {
         const now = Date.now();
         this.nowMs.set(now);
         const active = this.activeSession();
         if (active && active.status === 'RUNNING' && this.isAuthenticated()) {
           const elapsed = computeElapsedSeconds(active, now);
-          if (elapsed >= active.durationMinutes * 60) {
+          if (elapsed >= active.durationMinutes * 60 && this.completingSessionId !== active.id) {
             void this.completeSession(active.id);
           }
         }
@@ -72,22 +77,29 @@ export class GardenStore {
     }
   }
 
-  private authHeaders(): Record<string, string> {
-    const token = this.authToken();
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+  private async restoreSession(): Promise<void> {
+    try {
+      const data = await this.api.post<AuthResponsePayload>(
+        '/auth/browser-session',
+        undefined,
+        { 'X-BloomTime-Session': '1' },
+      );
+      this.setAuthenticatedUser(data);
+      await this.loadSessions();
+    } catch (error) {
+      if (!(error instanceof BloomtimeApiError) || error.status !== 401) {
+        this.syncError.set(error instanceof Error ? error.message : 'Could not restore your session.');
+      }
+    } finally {
+      this.restoringSession.set(false);
     }
-    return headers;
   }
 
-  private async readErrorMessage(res: Response, fallback: string): Promise<string> {
-    try {
-      const data = (await res.json()) as { message?: string };
-      return data.message || fallback;
-    } catch {
-      return fallback;
-    }
+  private setAuthenticatedUser(data: AuthResponsePayload): void {
+    this.authToken.set(data.token);
+    this.api.setAccessToken(data.token);
+    this.currentUser.set(data.user);
+    this.lastCompleted.set(null);
   }
 
   selectFlower(flowerId: number): void {
@@ -99,41 +111,34 @@ export class GardenStore {
   }
 
   async register(displayName: string, email: string, password: string): Promise<AuthUser> {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName, email, password }),
+    const data = await this.api.post<AuthResponsePayload>('/auth/register', {
+      displayName,
+      email,
+      password,
     });
-    if (!res.ok) {
-      throw new Error(await this.readErrorMessage(res, 'Could not create your account.'));
-    }
-    const data = (await res.json()) as AuthResponsePayload;
-    this.authToken.set(data.token);
-    this.currentUser.set(data.user);
-    this.lastCompleted.set(null);
+    this.setAuthenticatedUser(data);
     await this.loadSessions();
     return data.user;
   }
 
   async login(email: string, password: string): Promise<AuthUser> {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) {
-      throw new Error(await this.readErrorMessage(res, 'Invalid email or password.'));
-    }
-    const data = (await res.json()) as AuthResponsePayload;
-    this.authToken.set(data.token);
-    this.currentUser.set(data.user);
-    this.lastCompleted.set(null);
+    const data = await this.api.post<AuthResponsePayload>('/auth/login', { email, password });
+    this.setAuthenticatedUser(data);
     await this.loadSessions();
     return data.user;
   }
 
-  logout(): void {
+  async logout(): Promise<void> {
+    try {
+      await this.api.delete<void>('/auth/browser-session', { 'X-BloomTime-Session': '1' });
+    } finally {
+      this.clearAuthenticatedUser();
+    }
+  }
+
+  private clearAuthenticatedUser(): void {
     this.authToken.set(null);
+    this.api.setAccessToken(null);
     this.currentUser.set(null);
     this.sessions.set([]);
     this.lastCompleted.set(null);
@@ -148,104 +153,89 @@ export class GardenStore {
     this.loadingSessions.set(true);
     this.syncError.set('');
     try {
-      const res = await fetch('/api/sessions', {
-        headers: this.authHeaders(),
-      });
-      if (res.status === 401) {
-        this.logout();
-        return;
-      }
-      if (!res.ok) {
-        throw new Error(await this.readErrorMessage(res, 'Could not load your sessions.'));
-      }
-      const list = (await res.json()) as FocusSession[];
+      const list = await this.api.get<FocusSession[]>('/sessions');
       this.sessions.set(list);
       this.nowMs.set(Date.now());
     } catch (err) {
+      if (err instanceof BloomtimeApiError && err.status === 401) {
+        this.clearAuthenticatedUser();
+      }
       this.syncError.set(err instanceof Error ? err.message : 'Unable to sync sessions.');
     } finally {
       this.loadingSessions.set(false);
     }
   }
 
-  async startSession(flowerId: number, durationMinutes: 5 | 15 | 25): Promise<FocusSession | null> {
+  async startSession(
+    flowerId: number,
+    durationMinutes: 5 | 15 | 25,
+    taskName = '',
+  ): Promise<FocusSession | null> {
     if (!this.isAuthenticated() || this.activeSession()) {
       return null;
     }
     this.syncError.set('');
-    const res = await fetch('/api/sessions', {
-      method: 'POST',
-      headers: this.authHeaders(),
-      body: JSON.stringify({ flowerId, durationMinutes }),
-    });
-    if (!res.ok) {
-      this.syncError.set(await this.readErrorMessage(res, 'Could not start session.'));
+    try {
+      const created = await this.api.post<FocusSession>('/sessions', {
+        flowerId,
+        durationMinutes,
+        taskName: taskName.trim() || null,
+      });
+      this.lastCompleted.set(null);
+      this.sessions.update((list) => [created, ...list]);
+      this.nowMs.set(Date.now());
+      return created;
+    } catch (error) {
+      this.syncError.set(error instanceof Error ? error.message : 'Could not start session.');
       return null;
     }
-    const created = (await res.json()) as FocusSession;
-    this.lastCompleted.set(null);
-    this.sessions.update((list) => [created, ...list]);
-    this.nowMs.set(Date.now());
-    return created;
   }
 
-  async pauseSession(id: string): Promise<void> {
+  async pauseSession(id: number): Promise<void> {
     this.syncError.set('');
-    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/pause`, {
-      method: 'PATCH',
-      headers: this.authHeaders(),
-    });
-    if (!res.ok) {
-      this.syncError.set(await this.readErrorMessage(res, 'Could not pause session.'));
-      return;
-    }
-    const updated = (await res.json()) as FocusSession;
-    this.sessions.update((list) => list.map((s) => (s.id === id ? updated : s)));
-    this.nowMs.set(Date.now());
+    await this.updateSession(id, 'pause');
   }
 
-  async resumeSession(id: string): Promise<void> {
+  async resumeSession(id: number): Promise<void> {
     this.syncError.set('');
-    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/resume`, {
-      method: 'PATCH',
-      headers: this.authHeaders(),
-    });
-    if (!res.ok) {
-      this.syncError.set(await this.readErrorMessage(res, 'Could not resume session.'));
-      return;
-    }
-    const updated = (await res.json()) as FocusSession;
-    this.sessions.update((list) => list.map((s) => (s.id === id ? updated : s)));
-    this.nowMs.set(Date.now());
+    await this.updateSession(id, 'resume');
   }
 
-  async resetSession(id: string): Promise<void> {
+  async resetSession(id: number): Promise<void> {
     this.syncError.set('');
-    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/reset`, {
-      method: 'PATCH',
-      headers: this.authHeaders(),
-    });
-    if (!res.ok) {
-      this.syncError.set(await this.readErrorMessage(res, 'Could not reset session.'));
-      return;
-    }
-    this.sessions.update((list) => list.filter((s) => s.id !== id));
-    this.nowMs.set(Date.now());
+    await this.updateSession(id, 'reset');
   }
 
-  async completeSession(id: string): Promise<void> {
-    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/complete`, {
-      method: 'PATCH',
-      headers: this.authHeaders(),
-    });
-    if (!res.ok) {
-      this.syncError.set(await this.readErrorMessage(res, 'Could not complete session.'));
-      return;
+  async cancelSession(id: number): Promise<void> {
+    this.syncError.set('');
+    await this.updateSession(id, 'cancel');
+  }
+
+  async completeSession(id: number): Promise<void> {
+    if (this.completingSessionId === id) return;
+    this.completingSessionId = id;
+    this.syncError.set('');
+    try {
+      await this.updateSession(id, 'complete');
+    } finally {
+      if (this.completingSessionId === id) {
+        this.completingSessionId = null;
+      }
     }
-    const completed = (await res.json()) as FocusSession;
-    this.sessions.update((list) => list.map((s) => (s.id === id ? completed : s)));
-    this.lastCompleted.set(completed);
-    this.nowMs.set(Date.now());
+  }
+
+  private async updateSession(
+    id: number,
+    action: 'pause' | 'resume' | 'reset' | 'cancel' | 'complete',
+  ): Promise<void> {
+    try {
+      const updated = await this.api.patch<FocusSession>(`/sessions/${id}/${action}`);
+      this.sessions.update((list) => list.map((session) => session.id === id ? updated : session));
+      if (updated.status === 'COMPLETED') this.lastCompleted.set(updated);
+      this.nowMs.set(Date.now());
+    } catch (error) {
+      this.syncError.set(error instanceof Error ? error.message : `Could not ${action} session.`);
+    }
   }
 
   clearLastCompleted(): void {

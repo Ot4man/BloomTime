@@ -2,21 +2,29 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink, type ParamMap } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import {
   CLEAN_CAMPUS_IMAGE_PATH,
+  CAMPUS_ISO_BASIS,
+  CAMPUS_TERRAIN_MASK,
   GRID_COLS,
   GRID_ROWS,
+  PERSONAL_ISO_BASIS,
   WORLD_HEIGHT,
   WORLD_WIDTH,
+  PLANT_CATALOG,
   buildTerrainTiles,
   checkFootprintPlacement,
   createInitialGardenState,
@@ -24,16 +32,18 @@ import {
   getPlantDef,
   getTileDiamond,
   gridToScreen,
-  loadGardenState,
-  saveGardenState,
   screenToGrid,
   type GardenSaveState,
+  type IsoBasis,
   type IsoTile,
   type PlantCategory,
   type PlantDefinition,
   type PlantId,
   type PlantedObject,
 } from '../../core/isometric-world';
+import { BloomtimeDataService, type EconomySnapshot, type GardenSnapshot } from '../../core/bloomtime-data.service';
+import { EconomyStore } from '../../core/economy.store';
+import { GardenStore } from '../../core/garden.store';
 import { IsoContextMenu } from './iso-context-menu';
 import { IsoPlantSvg } from './iso-plant-svg';
 import { IsoStatusPanel } from './iso-status-panel';
@@ -83,17 +93,20 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
           [style.height.px]="worldHeight"
           [style.transform]="stageTransform()"
         >
-          <!-- Layer 1: Clean Empty YouCode Youssoufia Campus (Zero pre-planted vegetation) -->
-          <img
-            [src]="cleanImagePath"
-            [attr.width]="worldWidth"
-            [attr.height]="worldHeight"
-            alt="Clean empty YouCode Youssoufia isometric campus ready for planting"
-            draggable="false"
-            referrerpolicy="no-referrer"
-            style="-webkit-mask-image: radial-gradient(ellipse 96% 96% at 50% 50%, #000 88%, transparent 100%); mask-image: radial-gradient(ellipse 96% 96% at 50% 50%, #000 88%, transparent 100%);"
-            class="pointer-events-none block h-full w-full select-none"
-          />
+          @if (isCampus()) {
+            <img
+              [src]="cleanImagePath"
+              [attr.width]="worldWidth"
+              [attr.height]="worldHeight"
+              alt="Clean empty YouCode Youssoufia isometric campus ready for planting"
+              draggable="false"
+              referrerpolicy="no-referrer"
+              style="-webkit-mask-image: radial-gradient(ellipse 96% 96% at 50% 50%, #000 88%, transparent 100%); mask-image: radial-gradient(ellipse 96% 96% at 50% 50%, #000 88%, transparent 100%);"
+              class="pointer-events-none block h-full w-full select-none"
+            />
+          } @else {
+            <div class="pointer-events-none h-full w-full rounded-[46%] border-[18px] border-[#9D774D] bg-[#A7C15D] shadow-inner"></div>
+          }
 
           <!-- Layer 2: Isometric Terrain Grid Overlay (Grid invisible by default!) -->
           <svg
@@ -219,9 +232,9 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
         </div>
       }
 
-      <!-- Upper-Left Floating Focus Timer Panel -->
-      <div class="absolute top-3 left-3 z-30 flex flex-col gap-2">
-        <div class="flex items-center gap-2">
+      <!-- Upper-Left Navigation & Floating Focus Timer Panel -->
+      <div class="absolute top-3 left-3 z-30 flex max-w-[calc(100vw-24px)] flex-col items-start gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <a
             routerLink="/"
             class="storybook-panel inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] transition-colors hover:bg-[#FFF9EB]"
@@ -229,8 +242,35 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
             <mat-icon class="!h-[15px] !w-[15px] !text-[15px] text-[#718F43]">eco</mat-icon>
             BloomTime
           </a>
+          @if (isSharedGarden()) {
+            <a routerLink="/shared-gardens" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] transition-colors hover:bg-[#FFF9EB]">
+              Shared gardens
+            </a>
+          } @else {
+            <a
+              [routerLink]="['/garden']"
+              [queryParams]="{ map: isCampus() ? 'personal-v1' : 'youcode-v1' }"
+              class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] transition-colors hover:bg-[#FFF9EB]"
+            >
+              {{ isCampus() ? 'My personal lawn' : 'YouCode campus' }}
+            </a>
+            <a routerLink="/marketplace" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] transition-colors hover:bg-[#FFF9EB]">
+              Marketplace
+            </a>
+          }
+          @if (!auth.isAuthenticated() && !auth.restoringSession()) {
+            <a routerLink="/auth" class="rounded-full bg-[#35452E] px-3 py-1.5 text-xs font-semibold text-[#FFF5DF] shadow">
+              Sign in to save
+            </a>
+          }
         </div>
         <app-iso-timer-panel (sessionPreviewNotice)="showToast($event)" />
+        @if (gardenError()) {
+          <p role="alert" class="storybook-panel max-w-[min(90vw,28rem)] rounded-xl px-4 py-2 text-xs text-[#7B2E43]">
+            {{ gardenError() }}
+            <button type="button" (click)="refreshGarden()" class="ml-2 font-semibold underline">Retry</button>
+          </p>
+        }
       </div>
 
       <!-- Upper-Right Floating Status Panel -->
@@ -288,6 +328,11 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
                 <p class="font-mono-num text-[10px] text-[#5A6B4F]">
                   Row {{ selObj.row }} · Col {{ selObj.col }}
                 </p>
+                @if (selObj.contributorName) {
+                  <p class="mt-0.5 text-[11px] font-medium text-[#49634D]">
+                    Planted by {{ selObj.contributorName }}
+                  </p>
+                }
               </div>
             </div>
             <button
@@ -300,45 +345,48 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
             </button>
           </div>
 
-          @if (confirmRemoveId() === selObj.id) {
-            <p class="mt-2.5 rounded-xl border border-[#8F3147]/20 bg-[#F9E3EB] px-2.5 py-2 text-[11px] text-[#6F2C45]">
-              Return this {{ plantName(selObj.plantId) }} to your inventory?
+          @if (!canMoveObject(selObj) && !canRemoveObject(selObj)) {
+            <p class="mt-3 text-xs text-[#5A6B4F]">
+              Only {{ selObj.contributorName || 'the person who planted this' }} can remove this item.
             </p>
-            <div class="mt-2 flex items-center gap-1.5">
-              <button
-                type="button"
-                (click)="executeRemove(selObj)"
-                class="flex-1 rounded-full bg-[#8F3147] py-1.5 text-xs font-semibold text-[#FFF5DF] hover:bg-[#732638]"
-              >
-                Confirm Return
-              </button>
-              <button
-                type="button"
-                (click)="confirmRemoveId.set(null)"
-                class="rounded-full border border-[#35452E]/22 bg-[#F4E7CA] px-3 py-1.5 text-xs font-semibold text-[#35452E]"
-              >
-                Cancel
-              </button>
-            </div>
           } @else {
-            <div class="mt-3 flex items-center gap-1.5">
-              <button
-                type="button"
-                (click)="startMovingObject(selObj)"
-                class="storybook-btn-primary inline-flex flex-1 items-center justify-center gap-1 rounded-full py-1.5 text-xs font-semibold"
-              >
-                <mat-icon class="!h-[14px] !w-[14px] !text-[14px]">open_with</mat-icon>
-                Move
-              </button>
-              <button
-                type="button"
-                (click)="confirmRemoveId.set(selObj.id)"
-                class="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-[#8F3147]/30 bg-[#F9E3EB] py-1.5 text-xs font-semibold text-[#8F3147] hover:bg-[#F3D1DE]"
-              >
-                <mat-icon class="!h-[14px] !w-[14px] !text-[14px]">inventory_2</mat-icon>
-                Remove
-              </button>
-            </div>
+            @if (confirmRemoveId() === selObj.id && canRemoveObject(selObj)) {
+              <p class="mt-2.5 rounded-xl border border-[#8F3147]/20 bg-[#F9E3EB] px-2.5 py-2 text-[11px] text-[#6F2C45]">
+                Return this {{ plantName(selObj.plantId) }} to your inventory?
+              </p>
+              <div class="mt-2 flex items-center gap-1.5">
+                <button type="button" (click)="executeRemove(selObj)"
+                  class="flex-1 rounded-full bg-[#8F3147] py-1.5 text-xs font-semibold text-[#FFF5DF] hover:bg-[#732638]">
+                  Confirm Return
+                </button>
+                <button type="button" (click)="confirmRemoveId.set(null)"
+                  class="rounded-full border border-[#35452E]/22 bg-[#F4E7CA] px-3 py-1.5 text-xs font-semibold text-[#35452E]">
+                  Cancel
+                </button>
+              </div>
+            } @else {
+              <div class="mt-3 flex items-center gap-1.5">
+                @if (canMoveObject(selObj)) {
+                  <button type="button" (click)="startMovingObject(selObj)"
+                    class="storybook-btn-primary inline-flex flex-1 items-center justify-center gap-1 rounded-full py-1.5 text-xs font-semibold">
+                    <mat-icon class="!h-[14px] !w-[14px] !text-[14px]">open_with</mat-icon>
+                    Move
+                  </button>
+                }
+                @if (canRemoveObject(selObj)) {
+                  <button type="button" (click)="confirmRemoveId.set(selObj.id)"
+                    class="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-[#8F3147]/30 bg-[#F9E3EB] py-1.5 text-xs font-semibold text-[#8F3147] hover:bg-[#F3D1DE]">
+                    <mat-icon class="!h-[14px] !w-[14px] !text-[14px]">inventory_2</mat-icon>
+                    Remove
+                  </button>
+                }
+              </div>
+              @if (!canRemoveObject(selObj)) {
+                <p class="mt-2 text-[11px] text-[#5A6B4F]">
+                  Only {{ selObj.contributorName || 'the person who planted this' }} can remove this item.
+                </p>
+              }
+            }
           }
         </div>
       }
@@ -376,16 +424,16 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
 
             <button
               type="button"
-              (click)="resetGardenToEmpty()"
-              class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#8F3147]/25 bg-[#F9E3EB] px-3 py-2 font-semibold text-[#8F3147] hover:bg-[#F3D1DE]"
+              (click)="refreshGarden()"
+              [disabled]="loadingGarden()"
+              class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#35452E]/18 bg-[#FFFDF8] px-3 py-2 font-semibold text-[#35452E] disabled:opacity-60"
             >
-              <mat-icon class="!h-[15px] !w-[15px] !text-[15px]">restart_alt</mat-icon>
-              Reset Empty Campus
+              <mat-icon class="!h-[15px] !w-[15px] !text-[15px]">sync</mat-icon>
+              {{ loadingGarden() ? 'Syncing…' : 'Sync garden' }}
             </button>
 
             <p class="text-[10px] leading-relaxed text-[#5A6B4F]">
-              Phase 1 uses temporary browser <code class="font-mono-num">localStorage</code> persistence.
-              Real Spring Boot + PostgreSQL sync arrives in Phase 3.
+              Garden layout and inventory are synced to your BloomTime account.
             </p>
             <p class="text-[10px] leading-relaxed text-[#5A6B4F]">
               Shortcuts: Wheel zoom · Space+drag pan · Right-click cancel · Esc exit · Del return plant.
@@ -423,18 +471,49 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
 })
 export class IsoGardenWorld {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly destroyRef = inject(DestroyRef);
   private readonly rootRef = viewChild<ElementRef<HTMLElement>>('rootRef');
   private readonly viewportRef = viewChild<ElementRef<HTMLElement>>('viewportRef');
+  private readonly route = inject(ActivatedRoute);
+  private readonly dataApi = inject(BloomtimeDataService);
+  private readonly economy = inject(EconomyStore);
+  protected readonly auth = inject(GardenStore);
 
   protected readonly worldWidth = WORLD_WIDTH;
   protected readonly worldHeight = WORLD_HEIGHT;
   protected readonly cleanImagePath = CLEAN_CAMPUS_IMAGE_PATH;
-
-  // Garden persistent state (empty by default, saved to temporary localStorage)
-  protected readonly gardenState = signal<GardenSaveState>(createInitialGardenState());
-  protected readonly tiles = computed<IsoTile[]>(() =>
-    buildTerrainTiles(this.gardenState().plantedObjects),
+  protected readonly gardenTarget = toSignal(
+    this.route.queryParamMap.pipe(map((params) => this.resolveTarget(params))),
+    { initialValue: this.resolveTarget(this.route.snapshot.queryParamMap) },
   );
+  protected readonly requestedItemId = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('item'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('item') },
+  );
+  protected readonly isCampus = computed(() =>
+    this.gardenTarget() === 'youcode-v1' || typeof this.gardenTarget() === 'number',
+  );
+  protected readonly isSharedGarden = computed(() => typeof this.gardenTarget() === 'number');
+  protected readonly worldBasis = computed<IsoBasis>(() =>
+    this.isCampus() ? CAMPUS_ISO_BASIS : PERSONAL_ISO_BASIS,
+  );
+  protected readonly gridRows = computed(() => this.gardenSnapshot()?.rows ?? (this.isCampus() ? GRID_ROWS : 18));
+  protected readonly gridCols = computed(() => this.gardenSnapshot()?.cols ?? (this.isCampus() ? GRID_COLS : 18));
+
+  protected readonly gardenState = signal<GardenSaveState>({
+    ...createInitialGardenState(),
+    inventory: {},
+  });
+  protected readonly gardenSnapshot = signal<GardenSnapshot | null>(null);
+  protected readonly gardenError = signal('');
+  protected readonly loadingGarden = signal(false);
+  protected readonly tiles = computed<IsoTile[]>(() => buildTerrainTiles(
+    this.gardenState().plantedObjects,
+    this.worldBasis(),
+    this.gridRows(),
+    this.gridCols(),
+    this.gardenSnapshot()?.terrain ?? (this.isCampus() ? CAMPUS_TERRAIN_MASK : []),
+  ));
 
   // Camera state
   protected readonly zoom = signal<number>(1);
@@ -465,12 +544,175 @@ export class IsoGardenWorld {
   private pointerMovedDist = 0;
   private toastTimer: number | null = null;
   private popTimer: number | null = null;
+  private fitTimer: number | null = null;
+  private loadGeneration = 0;
 
   constructor() {
     if (this.isBrowser) {
-      this.gardenState.set(loadGardenState());
-      window.setTimeout(() => this.fitCameraToViewport(), 0);
+      this.fitTimer = window.setTimeout(() => this.fitCameraToViewport(), 0);
       window.addEventListener('resize', this.handleWindowResize);
+      this.destroyRef.onDestroy(() => {
+        window.removeEventListener('resize', this.handleWindowResize);
+        if (this.fitTimer !== null) window.clearTimeout(this.fitTimer);
+        if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+        if (this.popTimer !== null) window.clearTimeout(this.popTimer);
+      });
+    }
+    effect(() => {
+      const currentUser = this.auth.currentUser();
+      const restoring = this.auth.restoringSession();
+      const target = this.gardenTarget();
+      this.selectedTile.set(null);
+      this.selectedObjectId.set(null);
+      this.movingObject.set(null);
+      this.confirmRemoveId.set(null);
+      if (this.isBrowser && currentUser && !restoring) {
+        void this.refreshGarden(target);
+      } else if (this.isBrowser && !currentUser && !restoring) {
+        this.loadGeneration++;
+        this.gardenSnapshot.set(null);
+        this.gardenState.set({ ...createInitialGardenState(), inventory: {} });
+        this.gardenError.set('');
+      }
+    });
+    effect(() => {
+      const economy = this.economy.snapshot();
+      const stats = this.auth.stats();
+      if (!economy) return;
+      this.gardenState.update((state) => ({
+        ...state,
+        xp: economy.wallet.xp,
+        focusMinutes: stats.totalMinutes,
+        sessionsCompleted: stats.totalSessions,
+        inventory: this.toLocalInventory(economy),
+      }));
+    });
+    effect(() => {
+      const itemId = this.requestedItemId();
+      const economy = this.economy.snapshot();
+      if (!itemId || !economy) return;
+      const definition = PLANT_CATALOG.find((item) => item.id === itemId);
+      const owned = economy.inventory.find((entry) => entry.itemId === itemId)?.quantity ?? 0;
+      if (definition && owned > 0) {
+        this.catalogTab.set(definition.category);
+        this.selectedSeedId.set(definition.id);
+        this.toolMode.set('PLANT');
+        this.showToast(`Selected ${definition.name} — click any empty green grass tile to plant`);
+      }
+    });
+  }
+
+  private resolveTarget(params: ParamMap): string | number {
+    const shared = params.get('shared');
+    if (shared !== null) {
+      const id = Number(shared);
+      return Number.isSafeInteger(id) && id > 0 ? id : -1;
+    }
+    return params.get('map') === 'personal-v1' ? 'personal-v1' : 'youcode-v1';
+  }
+
+  protected async refreshGarden(target = this.gardenTarget()): Promise<void> {
+    if (!this.auth.isAuthenticated()) {
+      if (!this.auth.restoringSession()) {
+        this.gardenError.set('Sign in to load and save this garden.');
+      }
+      return;
+    }
+
+    const generation = ++this.loadGeneration;
+    this.loadingGarden.set(true);
+    this.gardenError.set('');
+    try {
+      const snapshot = await this.dataApi.getGarden(target);
+      if (generation !== this.loadGeneration || target !== this.gardenTarget()) return;
+      this.applyGardenSnapshot(snapshot);
+      await this.economy.refresh();
+      if (this.economy.error()) this.gardenError.set(this.economy.error());
+    } catch (error) {
+      if (generation !== this.loadGeneration) return;
+      this.gardenError.set(error instanceof Error ? error.message : 'Could not load the garden.');
+    } finally {
+      if (generation === this.loadGeneration) this.loadingGarden.set(false);
+    }
+  }
+
+  private toLocalInventory(economy: EconomySnapshot): Partial<Record<PlantId, number>> {
+    const inventory: Partial<Record<PlantId, number>> = {};
+    for (const entry of economy.inventory) {
+      const definition = PLANT_CATALOG.find((item) => item.id === entry.itemId);
+      if (definition) inventory[definition.id] = entry.quantity;
+    }
+    return inventory;
+  }
+
+  private applyGardenSnapshot(snapshot: GardenSnapshot): void {
+    const plantedObjects: PlantedObject[] = snapshot.objects.map((object) => {
+      const definition = PLANT_CATALOG.find(
+        (item) => item.id === object.assetId || item.id === object.itemId,
+      );
+      if (!definition) {
+        throw new Error(`Unknown garden item received from the server: ${object.itemId}.`);
+      }
+      if (object.footprint !== 1 && object.footprint !== 2) {
+        throw new Error(`Invalid footprint received for ${object.itemId}.`);
+      }
+      return {
+        id: String(object.id),
+        plantId: definition.id,
+        row: object.gridRow,
+        col: object.gridCol,
+        footprint: object.footprint,
+        plantedAt: object.placedAt,
+        contributorId: object.contributorId,
+        contributorName: object.contributorName,
+      };
+    });
+
+    this.gardenSnapshot.set(snapshot);
+    this.gardenState.update((state) => ({
+      ...state,
+      plantedObjects,
+      lastSavedAt: new Date().toISOString(),
+    }));
+  }
+
+  private async moveGardenObject(obj: PlantedObject, tile: IsoTile): Promise<boolean> {
+    const objectId = Number(obj.id);
+    if (!Number.isSafeInteger(objectId) || objectId <= 0) {
+      this.gardenError.set('This garden item has an invalid server ID. Reload the garden and try again.');
+      return false;
+    }
+    return this.mutateGarden(() =>
+      this.dataApi.moveGardenItem(
+        this.gardenTarget(),
+        objectId,
+        tile.row,
+        tile.col,
+        this.gardenSnapshot()?.revision ?? 0,
+      ),
+    );
+  }
+
+  private async mutateGarden(action: () => Promise<GardenSnapshot>): Promise<boolean> {
+    if (!this.auth.isAuthenticated() || !this.gardenSnapshot()) {
+      const message = 'Sign in and wait for your garden to load before changing it.';
+      this.gardenError.set(message);
+      this.showToast(message);
+      return false;
+    }
+    this.gardenError.set('');
+    try {
+      const snapshot = await action();
+      this.applyGardenSnapshot(snapshot);
+      await this.economy.refresh();
+      if (this.economy.error()) this.gardenError.set(this.economy.error());
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save this garden change.';
+      this.gardenError.set(message);
+      this.showToast(message);
+      await this.refreshGarden();
+      return false;
     }
   }
 
@@ -494,7 +736,7 @@ export class IsoGardenWorld {
       .map((obj) => {
         const def = getPlantDef(obj.plantId);
         const offset = obj.footprint === 2 ? 0.5 : 0;
-        const anchor = gridToScreen(obj.row + offset, obj.col + offset);
+        const anchor = gridToScreen(obj.row + offset, obj.col + offset, this.worldBasis());
         return {
           obj,
           anchor,
@@ -528,7 +770,7 @@ export class IsoGardenWorld {
     return {
       valid: tile.terrain === 'GRASS' && check.valid,
       polygons: coords
-        .filter((c) => c.row >= 0 && c.row < GRID_ROWS && c.col >= 0 && c.col < GRID_COLS)
+        .filter((c) => c.row >= 0 && c.row < this.gridRows() && c.col >= 0 && c.col < this.gridCols())
         .map((c) => ({
           key: `${c.row}_${c.col}`,
           points: this.diamondPoints(c.row, c.col),
@@ -546,7 +788,7 @@ export class IsoGardenWorld {
     return {
       valid: check.valid,
       polygons: coords
-        .filter((c) => c.row >= 0 && c.row < GRID_ROWS && c.col >= 0 && c.col < GRID_COLS)
+        .filter((c) => c.row >= 0 && c.row < this.gridRows() && c.col >= 0 && c.col < this.gridCols())
         .map((c) => ({
           key: `${c.row}_${c.col}`,
           points: this.diamondPoints(c.row, c.col),
@@ -566,7 +808,7 @@ export class IsoGardenWorld {
     const offset = def.footprint === 2 ? 0.5 : 0;
     return {
       plantId,
-      anchor: gridToScreen(tile.row + offset, tile.col + offset),
+      anchor: gridToScreen(tile.row + offset, tile.col + offset, this.worldBasis()),
       spriteWidth: def.footprint === 2 ? 84 : 44,
       valid: check.valid,
     };
@@ -598,7 +840,7 @@ export class IsoGardenWorld {
   protected readonly objectMenuPos = computed(() => {
     const obj = this.selectedObject();
     if (!obj || !this.isBrowser) return { left: 20, top: 96 };
-    const pt = gridToScreen(obj.row, obj.col);
+    const pt = gridToScreen(obj.row, obj.col, this.worldBasis());
     const screenX = pt.x * this.zoom() + this.panX();
     const screenY = pt.y * this.zoom() + this.panY();
     const vw = this.viewportRef()?.nativeElement.clientWidth ?? window.innerWidth;
@@ -621,11 +863,20 @@ export class IsoGardenWorld {
         ? `Plant mode (${this.plantName(seed)}) — click any empty green grass tile`
         : 'Plant mode — click any empty green grass tile to pick a seed';
     }
+    const hovered = this.hoveredTile();
+    if (hovered?.occupied && hovered.plantedObjectId) {
+      const obj = this.gardenState().plantedObjects.find((o) => o.id === hovered.plantedObjectId);
+      if (obj) {
+        return obj.contributorName
+          ? `${this.plantName(obj.plantId)} · Planted by ${obj.contributorName}`
+          : this.plantName(obj.plantId);
+      }
+    }
     return '';
   });
 
   protected diamondPoints(row: number, col: number): string {
-    return getTileDiamond(row, col)
+    return getTileDiamond(row, col, this.worldBasis())
       .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
       .join(' ');
   }
@@ -644,6 +895,16 @@ export class IsoGardenWorld {
 
   protected plantName(id: PlantId): string {
     return getPlantDef(id).name;
+  }
+
+  protected canMoveObject(object: PlantedObject): boolean {
+    return !this.isSharedGarden() ||
+      this.gardenSnapshot()?.role !== 'MEMBER' ||
+      object.contributorId === this.auth.currentUser()?.id;
+  }
+
+  protected canRemoveObject(object: PlantedObject): boolean {
+    return object.contributorId === this.auth.currentUser()?.id;
   }
 
   protected fitCameraToViewport(): void {
@@ -683,10 +944,10 @@ export class IsoGardenWorld {
     const rect = vp.getBoundingClientRect();
     const worldX = (clientX - rect.left - this.panX()) / this.zoom();
     const worldY = (clientY - rect.top - this.panY()) / this.zoom();
-    const cont = screenToGrid(worldX, worldY);
+    const cont = screenToGrid(worldX, worldY, this.worldBasis());
     const row = Math.round(cont.row);
     const col = Math.round(cont.col);
-    if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) return null;
+    if (row < 0 || row >= this.gridRows() || col < 0 || col >= this.gridCols()) return null;
     return this.tiles().find((t) => t.row === row && t.col === col) ?? null;
   }
 
@@ -717,10 +978,18 @@ export class IsoGardenWorld {
     this.hoveredTile.set(tile);
   }
 
-  protected onViewportPointerUp(event: PointerEvent): void {
+  protected async onViewportPointerUp(event: PointerEvent): Promise<void> {
     const wasPanning = this.isPanning() || this.pointerMovedDist > 6;
     this.isPanning.set(false);
     if (wasPanning || event.button === 2) return;
+    if (!this.auth.isAuthenticated()) {
+      this.showToast('Sign in to plant, move, or remove garden items');
+      return;
+    }
+    if (!this.gardenSnapshot()) {
+      this.showToast('Your garden is still loading. Please try again.');
+      return;
+    }
 
     const tile = this.clientToTile(event.clientX, event.clientY);
     if (!tile) {
@@ -739,12 +1008,7 @@ export class IsoGardenWorld {
         this.showToast(check.reason);
         return;
       }
-      this.persistState({
-        ...this.gardenState(),
-        plantedObjects: this.gardenState().plantedObjects.map((o) =>
-          o.id === moving.id ? { ...o, row: tile.row, col: tile.col } : o,
-        ),
-      });
+      if (!await this.moveGardenObject(moving, tile)) return;
       this.triggerPop(moving.id);
       this.movingObject.set(null);
       this.toolMode.set('SELECT');
@@ -758,10 +1022,19 @@ export class IsoGardenWorld {
       if (!obj) return;
       this.selectedTile.set(null);
       if (this.toolMode() === 'MOVE') {
+        if (!this.canMoveObject(obj)) {
+          this.showToast('Only the contributor or a garden admin can move this item.');
+          return;
+        }
         this.startMovingObject(obj);
       } else if (this.toolMode() === 'REMOVE') {
         this.selectedObjectId.set(obj.id);
-        this.confirmRemoveId.set(obj.id);
+        if (this.canRemoveObject(obj)) {
+          this.confirmRemoveId.set(obj.id);
+        } else {
+          this.confirmRemoveId.set(null);
+          this.showToast(`Only ${obj.contributorName || 'the person who planted this'} can remove this item.`);
+        }
       } else {
         this.selectedObjectId.set(obj.id);
         this.confirmRemoveId.set(null);
@@ -791,7 +1064,7 @@ export class IsoGardenWorld {
       const seedId = this.selectedSeedId()!;
       const qty = this.gardenState().inventory[seedId] ?? 0;
       if (qty > 0) {
-        this.plantOnTile(tile, seedId);
+        await this.plantOnTile(tile, seedId);
         return;
       }
     }
@@ -830,17 +1103,32 @@ export class IsoGardenWorld {
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
-    if (event.code === 'Space' && !this.spaceHeld()) {
-      this.spaceHeld.set(true);
-    } else if (event.key === 'Escape') {
+    const target = event.target;
+    const isEditable =
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+    if (event.key === 'Escape') {
       this.movingObject.set(null);
       this.closeContextualMenu();
       this.selectedObjectId.set(null);
       this.confirmRemoveId.set(null);
       this.settingsOpen.set(false);
       this.toolMode.set('SELECT');
-    } else if ((event.key === 'Delete' || event.key === 'Backspace') && this.selectedObjectId()) {
-      this.confirmRemoveId.set(this.selectedObjectId());
+      return;
+    }
+
+    if (isEditable) return;
+
+    if (event.code === 'Space' && !this.spaceHeld()) {
+      this.spaceHeld.set(true);
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      const selected = this.selectedObject();
+      if (selected && this.canRemoveObject(selected)) {
+        this.confirmRemoveId.set(selected.id);
+      } else if (selected) {
+        this.showToast(`Only ${selected.contributorName || 'the person who planted this'} can remove this item.`);
+      }
     }
   }
 
@@ -889,10 +1177,10 @@ export class IsoGardenWorld {
     const tile = this.selectedTile();
     const seedId = this.selectedSeedId();
     if (!tile || !seedId) return;
-    this.plantOnTile(tile, seedId);
+    void this.plantOnTile(tile, seedId);
   }
 
-  private plantOnTile(tile: IsoTile, plantId: PlantId): void {
+  private async plantOnTile(tile: IsoTile, plantId: PlantId): Promise<void> {
     const def = getPlantDef(plantId);
     const qty = this.gardenState().inventory[plantId] ?? 0;
     if (qty <= 0) {
@@ -906,30 +1194,17 @@ export class IsoGardenWorld {
       return;
     }
 
-    const newObj: PlantedObject = {
-      id: `plt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      plantId,
-      row: tile.row,
-      col: tile.col,
-      footprint: def.footprint,
-      plantedAt: new Date().toISOString(),
-    };
-
-    const nextInv = { ...this.gardenState().inventory, [plantId]: qty - 1 };
-    if ((nextInv[plantId] ?? 0) <= 0) {
-      delete nextInv[plantId];
-      this.selectedSeedId.set(null);
-    }
-
-    this.persistState({
-      ...this.gardenState(),
-      inventory: nextInv,
-      plantedObjects: [...this.gardenState().plantedObjects, newObj],
-    });
-
-    this.triggerPop(newObj.id);
+    const saved = await this.mutateGarden(() =>
+      this.dataApi.placeGardenItem(this.gardenTarget(), plantId, tile.row, tile.col, this.gardenSnapshot()?.revision ?? 0),
+    );
+    if (!saved) return;
+    const newObj = this.gardenState().plantedObjects.find(
+      (object) => object.row === tile.row && object.col === tile.col && object.plantId === plantId,
+    );
+    if (newObj) this.triggerPop(newObj.id);
+    if ((this.gardenState().inventory[plantId] ?? 0) <= 0) this.selectedSeedId.set(null);
     this.selectedTile.set(null);
-    this.showToast(`Planted ${def.name}! Saved locally.`);
+    this.showToast(`Planted ${def.name}! Saved to your garden.`);
   }
 
   protected startMovingObject(obj: PlantedObject): void {
@@ -941,40 +1216,24 @@ export class IsoGardenWorld {
     this.showToast(`Click an empty green grass tile to move ${this.plantName(obj.plantId)}`);
   }
 
-  protected executeRemove(obj: PlantedObject): void {
-    const curQty = this.gardenState().inventory[obj.plantId] ?? 0;
-    this.persistState({
-      ...this.gardenState(),
-      inventory: {
-        ...this.gardenState().inventory,
-        [obj.plantId]: curQty + 1,
-      },
-      plantedObjects: this.gardenState().plantedObjects.filter((o) => o.id !== obj.id),
-    });
+  protected async executeRemove(obj: PlantedObject): Promise<void> {
+    const removed = await this.mutateGarden(() =>
+      this.dataApi.removeGardenItem(
+        this.gardenTarget(),
+        Number(obj.id),
+        this.gardenSnapshot()?.revision ?? 0,
+      ),
+    );
+    if (!removed) return;
     this.selectedObjectId.set(null);
     this.confirmRemoveId.set(null);
     this.showToast(`Returned ${this.plantName(obj.plantId)} to your inventory`);
-  }
-
-  protected resetGardenToEmpty(): void {
-    const fresh = createInitialGardenState();
-    this.persistState(fresh);
-    this.selectedTile.set(null);
-    this.selectedObjectId.set(null);
-    this.movingObject.set(null);
-    this.settingsOpen.set(false);
-    this.toolMode.set('SELECT');
-    this.showToast('Campus reset to empty clean grass');
   }
 
   protected closeContextualMenu(): void {
     this.selectedTile.set(null);
   }
 
-  private persistState(next: GardenSaveState): void {
-    const saved = saveGardenState(next);
-    this.gardenState.set(saved);
-  }
 
   protected async toggleFullscreen(): Promise<void> {
     if (!this.isBrowser) return;
@@ -991,7 +1250,8 @@ export class IsoGardenWorld {
   protected onFullscreenChange(): void {
     if (!this.isBrowser) return;
     this.isFullscreen.set(Boolean(document.fullscreenElement));
-    window.setTimeout(() => this.fitCameraToViewport(), 80);
+    if (this.fitTimer !== null) window.clearTimeout(this.fitTimer);
+    this.fitTimer = window.setTimeout(() => this.fitCameraToViewport(), 80);
   }
 
   private triggerPop(id: string): void {
