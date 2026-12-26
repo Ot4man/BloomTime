@@ -7,6 +7,7 @@ export interface FocusSession {
   flowerId: number;
   durationMinutes: 5 | 15 | 25;
   elapsedSeconds: number;
+  accumulatedElapsedSeconds?: number;
   status: SessionStatus;
   startedAt: string | null;
   completedAt: string | null;
@@ -78,14 +79,15 @@ export function getGrowthStage(growthPercentage: number): GrowthStage {
   };
 }
 
-export function computeElapsedSeconds(session: FocusSession, nowMs: number): number {
+export function computeElapsedSeconds(session: FocusSession, serverNowMs: number): number {
   const totalSeconds = session.durationMinutes * 60;
   let elapsed = Math.max(0, session.elapsedSeconds);
-  if (session.status === 'RUNNING' && session.startedAt) {
+  if (session.status === 'RUNNING' && session.startedAt && session.accumulatedElapsedSeconds !== undefined) {
     const startedMs = Date.parse(session.startedAt);
     if (!Number.isNaN(startedMs)) {
-      const deltaSeconds = Math.max(0, (nowMs - startedMs) / 1000);
-      elapsed += deltaSeconds;
+      // elapsedSeconds already includes the running interval at the response time.
+      const deltaSeconds = Math.max(0, (serverNowMs - startedMs) / 1000);
+      elapsed = Math.max(elapsed, session.accumulatedElapsedSeconds + deltaSeconds);
     }
   }
   return Math.min(totalSeconds, elapsed);

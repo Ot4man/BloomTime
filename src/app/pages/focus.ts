@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { GardenStore } from '../core/garden.store';
 import {
-  computeElapsedSeconds,
   computeGrowthPercentage,
   formatCountdown,
   getGrowthStage,
@@ -165,6 +164,7 @@ import { FlowerSvg } from '../components/flower-svg';
           @if (!store.activeSession() && store.isAuthenticated()) {
             <button
               type="button"
+              [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="start()"
               class="storybook-btn-primary inline-flex items-center gap-2 rounded-full px-8 py-3 text-sm font-semibold"
             >
@@ -196,6 +196,11 @@ import { FlowerSvg } from '../components/flower-svg';
           }
 
           @if (store.activeSession()) {
+            <button type="button" (click)="start()"
+              [disabled]="store.changingSession() || store.loadingSessions()"
+              class="rounded-full border border-[#35452E]/25 px-6 py-3 text-sm font-semibold">
+              Start new session
+            </button>
             <button
               type="button"
               (click)="reset()"
@@ -307,32 +312,11 @@ export class FocusPage {
     () => this.store.activeSession()?.status === 'PAUSED',
   );
 
-  protected readonly elapsedSeconds = computed(() => {
-    const active = this.store.activeSession();
-    if (!active) {
-      const done = this.store.lastCompleted();
-      return done ? done.durationMinutes * 60 : 0;
-    }
-    return computeElapsedSeconds(active, this.store.nowMs());
-  });
-
-  protected readonly totalSeconds = computed(() => {
-    const active = this.store.activeSession();
-    if (active) return active.durationMinutes * 60;
-    const done = this.store.lastCompleted();
-    if (done) return done.durationMinutes * 60;
-    return this.durationMinutes() * 60;
-  });
-
-  protected readonly remainingSeconds = computed(() =>
-    Math.max(0, this.totalSeconds() - this.elapsedSeconds()),
-  );
-
   protected readonly displayGrowthPct = computed(() => {
     if (this.showBloomCelebration()) return 100;
     const active = this.store.activeSession();
     if (!active) return 0;
-    return computeGrowthPercentage(this.elapsedSeconds(), active.durationMinutes);
+    return computeGrowthPercentage(this.store.elapsedSeconds(), active.durationMinutes);
   });
 
   protected readonly formattedGrowthPct = computed(() =>
@@ -345,7 +329,7 @@ export class FocusPage {
 
   protected readonly formattedCountdown = computed(() => {
     if (this.showBloomCelebration()) return '00:00';
-    return formatCountdown(this.remainingSeconds());
+    return this.store.activeSession() ? this.store.countdown() : formatCountdown(this.durationMinutes() * 60);
   });
 
   protected readonly ringOffset = computed(() => {

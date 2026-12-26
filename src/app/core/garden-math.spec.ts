@@ -26,13 +26,16 @@ describe('garden-math', () => {
       id: 1,
       flowerId: 1,
       durationMinutes: 15,
-      elapsedSeconds: 60,
+      elapsedSeconds: 90,
+      accumulatedElapsedSeconds: 60,
+      serverTime: new Date(startMs + 30_000).toISOString(),
       status: 'RUNNING',
       startedAt: new Date(startMs).toISOString(),
       completedAt: null,
       createdAt: new Date(startMs).toISOString(),
     };
 
+    expect(computeElapsedSeconds(runningSession, startMs + 30_000)).toBe(90);
     expect(computeElapsedSeconds(runningSession, startMs + 120_000)).toBe(180);
     expect(computeElapsedSeconds(runningSession, startMs + 5_000_000)).toBe(900);
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -113,6 +113,26 @@ import { GardenStore } from './core/garden.store';
         </header>
       }
 
+      @if (store.activeSession() && !isGardenWorld() && !isFocusPage()) {
+        <a routerLink="/focus" class="sticky top-0 z-30 self-center rounded-full bg-[#35452E] px-4 py-2 text-sm text-[#FFF5DF] shadow">
+          {{ store.activeSession()?.status === 'PAUSED' ? 'Paused' : 'Focusing' }}
+          <span class="font-mono-num">{{ store.countdown() }}</span>
+        </a>
+      }
+      <dialog #replacementDialog aria-labelledby="replace-title" aria-describedby="replace-description"
+        class="m-auto w-[min(92vw,26rem)] rounded-2xl bg-[#FFF5DF] p-6 text-[#35452E] backdrop:bg-black/40"
+        (cancel)="store.replacement.set(null)">
+        <h2 id="replace-title" class="font-display text-xl font-semibold">Start a new focus session?</h2>
+        <p id="replace-description" class="my-4">
+          You must cancel your current session first. Cancelling earns no XP or coins.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <button type="button" autofocus class="rounded-full border px-4 py-2"
+            (click)="store.replacement.set(null)">Keep current session</button>
+          <button type="button" class="storybook-btn-primary rounded-full px-4 py-2"
+            (click)="store.confirmReplacement()">Cancel and start new</button>
+        </div>
+      </dialog>
       <main class="flex-1">
         <router-outlet />
       </main>
@@ -137,6 +157,19 @@ export class App {
   protected readonly store = inject(GardenStore);
   private readonly router = inject(Router);
   protected readonly mobileOpen = signal(false);
+  private readonly replacementDialog = viewChild<ElementRef<HTMLDialogElement>>('replacementDialog');
+
+  constructor() {
+    effect(() => {
+      const dialog = this.replacementDialog()?.nativeElement;
+      if (!dialog) return;
+      if (this.store.replacement()) {
+        if (!dialog.open) dialog.showModal();
+      } else if (dialog.open) {
+        dialog.close();
+      }
+    });
+  }
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -147,9 +180,9 @@ export class App {
     { initialValue: this.router.url },
   );
 
-  protected readonly isGardenWorld = computed(() =>
-    this.currentUrl().startsWith('/garden'),
-  );
+  private readonly path = computed(() => this.currentUrl().split(/[?#]/)[0]);
+  protected readonly isGardenWorld = computed(() => this.path() === '/garden');
+  protected readonly isFocusPage = computed(() => this.path() === '/focus');
 
   protected toggleMobileMenu(): void {
     this.mobileOpen.update((v) => !v);

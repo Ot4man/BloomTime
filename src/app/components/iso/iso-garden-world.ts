@@ -264,7 +264,7 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
             </a>
           }
         </div>
-        <app-iso-timer-panel (sessionPreviewNotice)="showToast($event)" />
+        <app-iso-timer-panel />
         @if (gardenError()) {
           <p role="alert" class="storybook-panel max-w-[min(90vw,28rem)] rounded-xl px-4 py-2 text-xs text-[#7B2E43]">
             {{ gardenError() }}

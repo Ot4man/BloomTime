@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { BloomtimeApiError } from './bloomtime-api.service';
 import { BloomtimeDataService, type EconomySnapshot, type MarketplaceItem } from './bloomtime-data.service';
 import { GardenStore } from './garden.store';
@@ -18,6 +18,12 @@ export class EconomyStore {
   readonly notice = signal('');
 
   constructor() {
+    effect(() => {
+      // Refresh a displayed wallet when a focus session finishes on this page.
+      if (this.auth.lastCompleted() && untracked(this.snapshot)) {
+        untracked(() => void this.refresh());
+      }
+    });
     effect(() => {
       if (!this.auth.restoringSession() && !this.auth.currentUser()) {
         this.snapshot.set(null);

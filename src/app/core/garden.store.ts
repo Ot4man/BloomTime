@@ -1,10 +1,11 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { BloomtimeApiError, BloomtimeApiService } from './bloomtime-api.service';
 import { BLOOM_FLOWERS, type Flower } from './flowers';
 import {
   computeElapsedSeconds,
   computeGardenStats,
+  formatCountdown,
   type FocusSession,
 } from './garden-math';
 
@@ -20,6 +21,12 @@ interface AuthResponsePayload {
   user: AuthUser;
 }
 
+interface SessionRequest {
+  flowerId: number;
+  durationMinutes: 5 | 15 | 25;
+  taskName: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GardenStore {
   private readonly platformId = inject(PLATFORM_ID);
@@ -28,7 +35,14 @@ export class GardenStore {
 
   // Hold the Bearer access token strictly in memory (never in localStorage or sessionStorage).
   private readonly authToken = signal<string | null>(null);
-  private completingSessionId: number | null = null;
+  private clockOffsetMs = 0;
+  private nextCompletionAttempt = 0;
+  private loadVersion = 0;
+  private readonly changes = this.isBrowser && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('bloomtime-focus')
+    : null;
+  readonly changingSession = signal(false);
+  readonly replacement = signal<{ id: number; request: SessionRequest } | null>(null);
   readonly currentUser = signal<AuthUser | null>(null);
   readonly isAuthenticated = computed(() => Boolean(this.authToken() && this.currentUser()));
   readonly restoringSession = signal<boolean>(true);
@@ -52,6 +66,18 @@ export class GardenStore {
     );
   });
 
+  readonly elapsedSeconds = computed(() => {
+    const active = this.activeSession();
+    return active ? computeElapsedSeconds(active, this.nowMs() + this.clockOffsetMs) : 0;
+  });
+
+  readonly remainingSeconds = computed(() => {
+    const active = this.activeSession();
+    return active ? Math.max(0, active.durationMinutes * 60 - this.elapsedSeconds()) : 0;
+  });
+
+  readonly countdown = computed(() => formatCountdown(this.remainingSeconds()));
+
   readonly completedSessions = computed<FocusSession[]>(() => {
     return this.sessions().filter((s) => s.status === 'COMPLETED');
   });
@@ -63,18 +89,41 @@ export class GardenStore {
   constructor() {
     if (this.isBrowser) {
       void this.restoreSession();
-      window.setInterval(() => {
-        const now = Date.now();
-        this.nowMs.set(now);
-        const active = this.activeSession();
-        if (active && active.status === 'RUNNING' && this.isAuthenticated()) {
-          const elapsed = computeElapsedSeconds(active, now);
-          if (elapsed >= active.durationMinutes * 60 && this.completingSessionId !== active.id) {
-            void this.completeSession(active.id);
-          }
-        }
-      }, 250);
+      const interval = window.setInterval(() => this.tick(), 250);
+      const onVisible = () => {
+        if (!document.hidden && this.isAuthenticated()) void this.loadSessions();
+      };
+      document.addEventListener('visibilitychange', onVisible);
+      inject(DestroyRef).onDestroy(() => {
+        window.clearInterval(interval);
+        document.removeEventListener('visibilitychange', onVisible);
+        this.changes?.close();
+      });
+      if (this.changes) {
+        this.changes.onmessage = ({ data }) => {
+          if (data === this.currentUser()?.id) void this.loadSessions();
+        };
+      }
     }
+  }
+
+  private tick(): void {
+    const now = Date.now();
+    this.nowMs.set(now);
+    const active = this.activeSession();
+    if (active?.status === 'RUNNING' && this.remainingSeconds() === 0 &&
+        !this.loadingSessions() && !this.changingSession() && now >= this.nextCompletionAttempt) {
+      this.nextCompletionAttempt = now + 5000;
+      void this.completeSession(active.id);
+    }
+  }
+
+  private syncClock(session: FocusSession | null): void {
+    const now = Date.now();
+    const serverMs = Date.parse(session?.serverTime ?? '');
+    this.clockOffsetMs = Number.isFinite(serverMs) ? serverMs - now : 0;
+    if (!session) this.nextCompletionAttempt = 0;
+    this.nowMs.set(now);
   }
 
   private async restoreSession(): Promise<void> {
@@ -137,6 +186,9 @@ export class GardenStore {
   }
 
   private clearAuthenticatedUser(): void {
+    this.loadVersion++;
+    this.loadingSessions.set(false);
+    this.replacement.set(null);
     this.authToken.set(null);
     this.api.setAccessToken(null);
     this.currentUser.set(null);
@@ -151,18 +203,28 @@ export class GardenStore {
       return;
     }
     this.loadingSessions.set(true);
+    const version = ++this.loadVersion;
     this.syncError.set('');
     try {
       const list = await this.api.get<FocusSession[]>('/sessions');
+      if (version !== this.loadVersion) return;
+      const previous = this.activeSession();
       this.sessions.set(list);
-      this.nowMs.set(Date.now());
+      this.syncClock(this.activeSession());
+      if (previous) {
+        const updated = list.find((session) => session.id === previous.id);
+        if (updated?.status === 'COMPLETED') this.lastCompleted.set(updated);
+      }
+      if (this.activeSession()) this.lastCompleted.set(null);
+      if (this.replacement()?.id !== this.activeSession()?.id) this.replacement.set(null);
     } catch (err) {
+      if (version !== this.loadVersion) return;
       if (err instanceof BloomtimeApiError && err.status === 401) {
         this.clearAuthenticatedUser();
       }
       this.syncError.set(err instanceof Error ? err.message : 'Unable to sync sessions.');
     } finally {
-      this.loadingSessions.set(false);
+      if (version === this.loadVersion) this.loadingSessions.set(false);
     }
   }
 
@@ -171,70 +233,115 @@ export class GardenStore {
     durationMinutes: 5 | 15 | 25,
     taskName = '',
   ): Promise<FocusSession | null> {
-    if (!this.isAuthenticated() || this.activeSession()) {
+    if (!this.isAuthenticated() || this.changingSession() || this.loadingSessions() || this.replacement()) {
       return null;
     }
+    const request = { flowerId, durationMinutes, taskName: taskName.trim() || null };
+    const active = this.activeSession();
+    if (active) {
+      this.replacement.set({ id: active.id, request });
+      return null;
+    }
+    return this.createSession(request);
+  }
+
+  async confirmReplacement(): Promise<void> {
+    const pending = this.replacement();
+    this.replacement.set(null);
+    if (!pending || pending.id !== this.activeSession()?.id || this.changingSession()) return;
+    const userId = this.currentUser()?.id;
+    const cancelled = await this.updateSession(pending.id, 'cancel');
+    if (cancelled?.status === 'CANCELLED' && userId === this.currentUser()?.id) {
+      await this.createSession(pending.request);
+    }
+  }
+
+  private async createSession(request: SessionRequest): Promise<FocusSession | null> {
+    const userId = this.currentUser()?.id;
+    this.changingSession.set(true);
     this.syncError.set('');
     try {
-      const created = await this.api.post<FocusSession>('/sessions', {
-        flowerId,
-        durationMinutes,
-        taskName: taskName.trim() || null,
-      });
+      const created = await this.api.post<FocusSession>('/sessions', request);
+      if (userId !== this.currentUser()?.id) return null;
       this.lastCompleted.set(null);
-      this.sessions.update((list) => [created, ...list]);
-      this.nowMs.set(Date.now());
+      this.sessions.update((list) => [created, ...list.filter((session) => session.id !== created.id)]);
+      this.sessionChanged(created);
       return created;
     } catch (error) {
+      if (userId !== this.currentUser()?.id) return null;
+      if (error instanceof BloomtimeApiError && error.status === 409) {
+        await this.loadSessions();
+        const active = this.activeSession();
+        if (active && !this.syncError()) {
+          this.replacement.set({ id: active.id, request });
+          return null;
+        }
+      }
       this.syncError.set(error instanceof Error ? error.message : 'Could not start session.');
       return null;
+    } finally {
+      this.changingSession.set(false);
+    }
+  }
+
+  private sessionChanged(session: FocusSession): void {
+    // A list request started before this write may contain an older snapshot.
+    this.loadVersion++;
+    this.loadingSessions.set(false);
+    this.syncClock(this.activeSession());
+    if (this.replacement()?.id !== this.activeSession()?.id) this.replacement.set(null);
+    this.changes?.postMessage(this.currentUser()?.id);
+    if (this.sessions().some((item) => item.id !== session.id &&
+        (item.status === 'RUNNING' || item.status === 'PAUSED'))) {
+      void this.loadSessions();
     }
   }
 
   async pauseSession(id: number): Promise<void> {
-    this.syncError.set('');
     await this.updateSession(id, 'pause');
   }
 
   async resumeSession(id: number): Promise<void> {
-    this.syncError.set('');
     await this.updateSession(id, 'resume');
   }
 
   async resetSession(id: number): Promise<void> {
-    this.syncError.set('');
     await this.updateSession(id, 'reset');
   }
 
   async cancelSession(id: number): Promise<void> {
-    this.syncError.set('');
     await this.updateSession(id, 'cancel');
   }
 
   async completeSession(id: number): Promise<void> {
-    if (this.completingSessionId === id) return;
-    this.completingSessionId = id;
-    this.syncError.set('');
-    try {
-      await this.updateSession(id, 'complete');
-    } finally {
-      if (this.completingSessionId === id) {
-        this.completingSessionId = null;
-      }
-    }
+    await this.updateSession(id, 'complete');
   }
 
   private async updateSession(
     id: number,
     action: 'pause' | 'resume' | 'reset' | 'cancel' | 'complete',
-  ): Promise<void> {
+  ): Promise<FocusSession | null> {
+    const userId = this.currentUser()?.id;
+    if (!userId || this.changingSession()) return null;
+    this.changingSession.set(true);
+    this.syncError.set('');
     try {
       const updated = await this.api.patch<FocusSession>(`/sessions/${id}/${action}`);
+      if (userId !== this.currentUser()?.id) return null;
       this.sessions.update((list) => list.map((session) => session.id === id ? updated : session));
       if (updated.status === 'COMPLETED') this.lastCompleted.set(updated);
-      this.nowMs.set(Date.now());
+      this.sessionChanged(updated);
+      return updated;
     } catch (error) {
+      if (userId !== this.currentUser()?.id) return null;
+      if (error instanceof BloomtimeApiError && (error.status === 409 || error.status === 401)) {
+        await this.loadSessions();
+        if (this.activeSession()?.id !== id) return null;
+      }
       this.syncError.set(error instanceof Error ? error.message : `Could not ${action} session.`);
+      return null;
+    } finally {
+      this.changingSession.set(false);
     }
   }
 

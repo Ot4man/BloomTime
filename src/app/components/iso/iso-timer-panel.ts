@@ -1,18 +1,8 @@
-import { isPlatformBrowser } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  PLATFORM_ID,
-  computed,
-  inject,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { GardenStore } from '../../core/garden.store';
+import { formatCountdown } from '../../core/garden-math';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-
-type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
 
 @Component({
   selector: 'app-iso-timer-panel',
@@ -22,8 +12,8 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
     <div class="storybook-panel w-[248px] rounded-2xl p-3">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <p class="font-mono-num text-[11px] font-semibold text-[#35452E]">{{ clockText() }}</p>
-          <p class="text-[10px] text-[#5A6B4F]">{{ dateText() }}</p>
+          <p class="font-mono-num text-[11px] font-semibold text-[#35452E]">{{ collapsed() && store.activeSession() ? store.countdown() : clockText() }}</p>
+          <p class="text-[10px] text-[#5A6B4F]">{{ collapsed() && store.activeSession() ? statusLabel() : dateText() }}</p>
         </div>
         <button
           type="button"
@@ -68,9 +58,14 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
 
         <!-- Controls -->
         <div class="mt-2.5 flex items-center gap-1.5">
-          @if (timerState() === 'IDLE') {
+          @if (store.restoringSession()) {
+            <span role="status" class="text-xs">Restoring session…</span>
+          } @else if (!store.isAuthenticated()) {
+            <a routerLink="/auth" [queryParams]="{ returnTo: '/garden' }" class="text-xs underline">Sign in to start focusing</a>
+          } @else if (timerState() === 'IDLE') {
             <button
               type="button"
+              [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="start()"
               class="storybook-btn-primary inline-flex flex-1 items-center justify-center gap-1 rounded-full py-1.5 text-xs font-semibold"
             >
@@ -80,6 +75,7 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
           } @else if (timerState() === 'RUNNING') {
             <button
               type="button"
+              [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="pause()"
               class="storybook-btn-primary inline-flex flex-1 items-center justify-center gap-1 rounded-full py-1.5 text-xs font-semibold"
             >
@@ -88,6 +84,7 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
             </button>
             <button
               type="button"
+              [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="cancel()"
               class="inline-flex items-center justify-center rounded-full border border-[#35452E]/25 bg-[#F4E7CA] px-3 py-1.5 text-xs font-medium text-[#35452E] hover:bg-[#EAD9B5]"
             >
@@ -96,6 +93,7 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
           } @else {
             <button
               type="button"
+              [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="resume()"
               class="storybook-btn-primary inline-flex flex-1 items-center justify-center gap-1 rounded-full py-1.5 text-xs font-semibold"
             >
@@ -104,6 +102,7 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
             </button>
             <button
               type="button"
+              [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="cancel()"
               class="inline-flex items-center justify-center rounded-full border border-[#35452E]/25 bg-[#F4E7CA] px-3 py-1.5 text-xs font-medium text-[#35452E] hover:bg-[#EAD9B5]"
             >
@@ -112,112 +111,57 @@ type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED';
           }
         </div>
         <p class="mt-2 text-[10px] leading-snug text-[#5A6B4F]">
-          Quick timer · Use <a routerLink="/focus" class="font-semibold text-[#49634D] underline">Focus Timer</a> for saved XP &amp; coins
+          <a routerLink="/focus" class="font-semibold text-[#49634D] underline">Open Focus Timer</a>
         </p>
+        @if (store.syncError()) {
+          <p role="alert" class="text-xs text-[#7B2E43]">{{ store.syncError() }}</p>
+        }
       }
     </div>
   `,
 })
 export class IsoTimerPanel {
-  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly destroyRef = inject(DestroyRef);
-  readonly sessionPreviewNotice = output<string>();
-
+  protected readonly store = inject(GardenStore);
   protected readonly durations: (5 | 15 | 25)[] = [5, 15, 25];
   protected readonly collapsed = signal(false);
-  protected readonly durationMinutes = signal<5 | 15 | 25>(25);
-  protected readonly timerState = signal<TimerState>('IDLE');
-  protected readonly remainingSeconds = signal<number>(25 * 60);
-  private readonly nowTick = signal<number>(Date.now());
-  private startedAtMs: number | null = null;
-  private accumulatedSec = 0;
-
-  constructor() {
-    if (this.isBrowser) {
-      const intervalId = window.setInterval(() => {
-        const now = Date.now();
-        this.nowTick.set(now);
-        if (this.timerState() === 'RUNNING' && this.startedAtMs !== null) {
-          const elapsed = this.accumulatedSec + (now - this.startedAtMs) / 1000;
-          const total = this.durationMinutes() * 60;
-          const left = Math.max(0, Math.ceil(total - elapsed));
-          this.remainingSeconds.set(left);
-          if (left <= 0) {
-            this.timerState.set('IDLE');
-            this.startedAtMs = null;
-            this.accumulatedSec = 0;
-            this.remainingSeconds.set(total);
-            this.sessionPreviewNotice.emit(
-              'Focus block finished! Use Focus Timer to save sessions and earn rewards.',
-            );
-          }
-        }
-      }, 500);
-      this.destroyRef.onDestroy(() => window.clearInterval(intervalId));
-    }
-  }
-
-  protected readonly clockText = computed(() => {
-    if (!this.isBrowser) return '--:--';
-    return new Date(this.nowTick()).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  });
-
-  protected readonly dateText = computed(() => {
-    if (!this.isBrowser) return '';
-    return new Date(this.nowTick()).toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  });
-
-  protected readonly countdownText = computed(() => {
-    const total = this.remainingSeconds();
-    const mm = Math.floor(total / 60).toString().padStart(2, '0');
-    const ss = (total % 60).toString().padStart(2, '0');
-    return `${mm}:${ss}`;
-  });
-
+  private readonly selectedDuration = signal<5 | 15 | 25>(25);
+  protected readonly durationMinutes = computed(() =>
+    this.store.activeSession()?.durationMinutes ?? this.selectedDuration(),
+  );
+  protected readonly timerState = computed(() => this.store.activeSession()?.status ?? 'IDLE');
+  protected readonly countdownText = computed(() =>
+    this.store.activeSession() ? this.store.countdown() : formatCountdown(this.durationMinutes() * 60),
+  );
+  protected readonly clockText = computed(() =>
+    new Date(this.store.nowMs()).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+  );
+  protected readonly dateText = computed(() => new Date(this.store.nowMs()).toLocaleDateString('en-US'));
   protected readonly statusLabel = computed(() => {
-    const s = this.timerState();
-    if (s === 'RUNNING') return 'Focusing';
-    if (s === 'PAUSED') return 'Paused';
+    if (this.timerState() === 'RUNNING') return 'Focusing';
+    if (this.timerState() === 'PAUSED') return 'Paused';
     return 'Ready';
   });
 
   protected setDuration(minutes: 5 | 15 | 25): void {
-    this.durationMinutes.set(minutes);
-    this.remainingSeconds.set(minutes * 60);
-    this.accumulatedSec = 0;
+    this.selectedDuration.set(minutes);
   }
 
   protected start(): void {
-    this.accumulatedSec = 0;
-    this.startedAtMs = Date.now();
-    this.remainingSeconds.set(this.durationMinutes() * 60);
-    this.timerState.set('RUNNING');
+    void this.store.startSession(this.store.selectedFlowerId(), this.selectedDuration());
   }
 
   protected pause(): void {
-    if (this.startedAtMs !== null) {
-      this.accumulatedSec += (Date.now() - this.startedAtMs) / 1000;
-      this.startedAtMs = null;
-    }
-    this.timerState.set('PAUSED');
+    const active = this.store.activeSession();
+    if (active) void this.store.pauseSession(active.id);
   }
 
   protected resume(): void {
-    this.startedAtMs = Date.now();
-    this.timerState.set('RUNNING');
+    const active = this.store.activeSession();
+    if (active) void this.store.resumeSession(active.id);
   }
 
   protected cancel(): void {
-    this.startedAtMs = null;
-    this.accumulatedSec = 0;
-    this.timerState.set('IDLE');
-    this.remainingSeconds.set(this.durationMinutes() * 60);
+    const active = this.store.activeSession();
+    if (active) void this.store.cancelSession(active.id);
   }
 }
