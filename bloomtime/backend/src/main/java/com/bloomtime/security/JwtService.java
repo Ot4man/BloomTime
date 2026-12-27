@@ -32,24 +32,28 @@ public class JwtService {
         this.expirationSeconds = expirationSeconds;
     }
 
-    public String generateToken(Long userId, String email) {
+    public String generateToken(Long userId, String email, int version) {
         Instant now = Instant.now();
         Instant expiry = now.plusSeconds(expirationSeconds);
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("email", email)
+                .claim("version", version)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .signWith(signingKey)
                 .compact();
     }
 
-    public Long parseUserId(String token) {
+    public record Identity(long id, int version) {}
+
+    public Identity parseIdentity(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return Long.parseLong(claims.getSubject());
+        Integer version = claims.get("version", Integer.class);
+        return new Identity(Long.parseLong(claims.getSubject()), version == null ? 0 : version);
     }
 }

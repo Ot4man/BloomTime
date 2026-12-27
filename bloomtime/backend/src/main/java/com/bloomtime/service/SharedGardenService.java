@@ -28,7 +28,8 @@ public class SharedGardenService {
     @Transactional(readOnly = true)
     public List<Summary> discover(long userId) {
         return jdbc.sql(SUMMARY + """
-                WHERE g.visibility = 'PUBLIC' OR (g.visibility = 'PRIVATE' AND m.user_id IS NOT NULL)
+                WHERE g.garden_status = 'ACTIVE'
+                  AND (g.visibility = 'PUBLIC' OR (g.visibility = 'PRIVATE' AND m.user_id IS NOT NULL))
                 ORDER BY CASE WHEN m.role IS NULL THEN 1 ELSE 0 END, g.name, g.id
                 """).param(userId).query(Summary.class).list();
     }
@@ -146,12 +147,15 @@ public class SharedGardenService {
     }
 
     public void lockSharedGarden(long id) {
-        jdbc.sql("SELECT id FROM gardens WHERE id = ? AND visibility <> 'PERSONAL' FOR UPDATE")
+        jdbc.sql("SELECT id FROM gardens WHERE id = ? AND visibility <> 'PERSONAL' AND garden_status = 'ACTIVE' FOR UPDATE")
                 .param(id).query(Long.class).optional().orElseThrow(this::missingGarden);
     }
 
     public Role requireMember(long id, long userId) {
-        return jdbc.sql("SELECT role FROM garden_members WHERE garden_id = ? AND user_id = ?")
+        return jdbc.sql("""
+                SELECT m.role FROM garden_members m JOIN gardens g ON g.id = m.garden_id
+                WHERE m.garden_id = ? AND m.user_id = ? AND g.garden_status = 'ACTIVE'
+                """)
                 .params(id, userId).query(Role.class).optional().orElseThrow(this::missingGarden);
     }
 

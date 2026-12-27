@@ -72,6 +72,32 @@ class PersonalGardenMigrationTests {
     }
 
     @Test
+    void upgradesExistingAccountsAndGardensWithoutLosingData() {
+        flyway("7").migrate();
+        String users = "SELECT id, display_name, email, password_hash, created_at FROM users ORDER BY id";
+        String gardens = "SELECT id, owner_id, map_key, revision, visibility, name, description, personal_slot FROM gardens ORDER BY id";
+        String objects = "SELECT * FROM placed_objects ORDER BY id";
+        var originalUsers = jdbc.queryForList(users);
+        var originalGardens = jdbc.queryForList(gardens);
+        var originalObjects = jdbc.queryForList(objects);
+        flyway("8").migrate();
+        assertThat(jdbc.queryForList(users)).isEqualTo(originalUsers);
+        assertThat(jdbc.queryForList(gardens)).isEqualTo(originalGardens);
+        assertThat(jdbc.queryForList(objects)).isEqualTo(originalObjects);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE account_role='USER' AND account_status='ACTIVE'", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM gardens WHERE garden_status='ACTIVE'", Integer.class)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM placed_objects", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT username FROM users WHERE id=1", String.class)).isEqualTo("bloom_1");
+        for (String status : java.util.List.of("ARCHIVED", "REMOVED")) {
+            assertThatThrownBy(() -> jdbc.update("UPDATE gardens SET garden_status=? WHERE id=1", status))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                    .hasMessageContaining("protect_community_garden");
+        }
+        assertThatThrownBy(() -> jdbc.update("UPDATE users SET username='bloom_1' WHERE id=2"))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
     void normalizesAccountsAndReturnsEachObjectOnce() {
         var ledger = jdbc.queryForList("SELECT * FROM wallet_transactions ORDER BY id");
         var users = jdbc.queryForList("SELECT * FROM users ORDER BY id");

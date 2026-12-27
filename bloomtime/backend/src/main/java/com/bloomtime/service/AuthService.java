@@ -44,7 +44,7 @@ public class AuthService {
         String passwordHash = passwordEncoder.encode(request.password());
         User saved = userRepository.save(new User(displayName, normalizedEmail, passwordHash));
         gardens.provision(saved.getId());
-        String token = jwtService.generateToken(saved.getId(), saved.getEmail());
+        String token = jwtService.generateToken(saved.getId(), saved.getEmail(), saved.getTokenVersion());
         return new AuthResponse(token, UserResponse.from(saved));
     }
 
@@ -53,11 +53,11 @@ public class AuthService {
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password."));
 
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new UnauthorizedException("Invalid email or password.");
         }
 
-        String token = jwtService.generateToken(user.getId(), user.getEmail());
+        String token = jwtService.generateToken(user.getId(), user.getEmail(), user.getTokenVersion());
         return new AuthResponse(token, UserResponse.from(user));
     }
 
@@ -65,5 +65,12 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
         return UserResponse.from(user);
+    }
+
+    public UserResponse restore(JwtService.Identity identity) {
+        return userRepository.findById(identity.id())
+                .filter(user -> user.isActive() && user.getTokenVersion() == identity.version())
+                .map(UserResponse::from)
+                .orElseThrow(() -> new UnauthorizedException("Please sign in again."));
     }
 }

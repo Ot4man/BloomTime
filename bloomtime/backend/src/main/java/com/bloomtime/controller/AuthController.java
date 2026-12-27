@@ -59,14 +59,14 @@ public class AuthController {
         if (token == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore()).build();
         }
-        long userId;
+        JwtService.Identity identity;
         try {
-            userId = jwtService.parseUserId(token);
+            identity = jwtService.parseIdentity(token);
         } catch (JwtException | IllegalArgumentException ex) {
             throw new UnauthorizedException("Your session expired. Please sign in again.");
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new AuthResponse(token, authService.getProfile(userId)));
+                .body(new AuthResponse(token, authService.restore(identity)));
     }
 
     @DeleteMapping(path = "/browser-session", headers = "X-BloomTime-Session=1")
