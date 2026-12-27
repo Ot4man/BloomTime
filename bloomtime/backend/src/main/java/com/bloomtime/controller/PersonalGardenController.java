@@ -2,6 +2,8 @@ package com.bloomtime.controller;
 
 import com.bloomtime.service.PersonalGardenService;
 import com.bloomtime.service.PersonalGardenService.GardenSnapshot;
+import com.bloomtime.service.PersonalGardenService.PersonalSummary;
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -25,6 +27,16 @@ public class PersonalGardenController {
 
     public PersonalGardenController(PersonalGardenService gardens) {
         this.gardens = gardens;
+    }
+
+    @GetMapping("/discover")
+    public List<PersonalSummary> discover() {
+        return gardens.discover();
+    }
+
+    @GetMapping("/{gardenId}")
+    public GardenSnapshot visit(@AuthenticationPrincipal Long userId, @PathVariable long gardenId) {
+        return gardens.visit(userId, gardenId);
     }
 
     @GetMapping

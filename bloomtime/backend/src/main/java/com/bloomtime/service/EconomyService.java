@@ -98,6 +98,13 @@ public class EconomyService {
                 INSERT INTO wallet_transactions (user_id, item_id, purchase_key, xp_delta, coin_delta)
                 VALUES (?, ?, ?, 0, ?)
                 """).params(userId, itemId, purchaseKey, -item.coinPrice()).update();
+        addInventoryItem(userId, itemId);
+        return new PurchaseReceipt(purchaseKey, itemId, item.coinPrice());
+    }
+
+    // Both callers hold the account lock through the end of their transaction.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addInventoryItem(long userId, String itemId) {
         int updated = jdbc.sql("""
                 UPDATE inventory_items SET quantity = quantity + 1 WHERE user_id = ? AND item_id = ?
                 """).params(userId, itemId).update();
@@ -105,7 +112,6 @@ public class EconomyService {
             jdbc.sql("INSERT INTO inventory_items (user_id, item_id, quantity) VALUES (?, ?, 1)")
                     .params(userId, itemId).update();
         }
-        return new PurchaseReceipt(purchaseKey, itemId, item.coinPrice());
     }
 
     private Wallet wallet(long userId) {
