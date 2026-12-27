@@ -1,28 +1,88 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { BloomtimeDataService, type SharedGardenSummary } from '../core/bloomtime-data.service';
+import { BloomtimeDataService, type PersonalGardenSummary, type SharedGardenSummary } from '../core/bloomtime-data.service';
+import { IsoPlantSvg } from '../components/iso/iso-plant-svg';
+import {
+  PLANT_CATALOG, gridToScreen, PERSONAL_GARDEN_IMAGE_PATH, PERSONAL_ISO_BASIS, WORLD_HEIGHT, WORLD_WIDTH, type PlantId,
+} from '../core/isometric-world';
 import { GardenStore } from '../core/garden.store';
+
+interface GardenPreview {
+  id: number;
+  plantId: PlantId;
+  x: number;
+  y: number;
+  width: number;
+}
 
 @Component({
   selector: 'app-shared-gardens-page',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IsoPlantSvg],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-5xl px-6 py-10 text-[#35452E]">
-      <h1 class="font-display text-4xl font-semibold">Shared Gardens</h1>
-      <p class="mt-2 text-sm text-[#5A6B4F]">Find a community garden or grow one with friends.</p>
+      <h1 class="font-display text-4xl font-semibold">Discover gardens</h1>
 
       @if (!auth.isAuthenticated()) {
         <p class="mt-6 rounded-xl bg-[#F4E7CA] p-4 text-sm">
-          Sign in to discover or create shared gardens.
+          Sign in to visit personal gardens or join a community garden.
           <a routerLink="/auth" [queryParams]="{ returnTo }" class="font-semibold underline">Sign in</a>
         </p>
       } @else {
         @if (error()) {
           <p role="alert" class="mt-5 text-sm text-[#7B2E43]">{{ error() }}</p>
         }
-        <div class="mt-7 grid gap-6 lg:grid-cols-2">
+        <div class="mt-7 flex items-center justify-between gap-4">
+          <h2 class="font-display text-2xl font-semibold">Personal gardens</h2>
+          <button type="button" (click)="refreshPersonal()" [disabled]="personalLoading()" class="text-sm underline">Refresh</button>
+        </div>
+        @if (personalError()) {
+          <p role="alert" class="mt-3 text-sm text-[#7B2E43]">{{ personalError() }}</p>
+        } @else if (personalLoading()) {
+          <p role="status" class="mt-3 text-sm">Loading personal gardens…</p>
+        } @else if (!personalGardens().length) {
+          <p class="mt-3 text-sm">No personal gardens available.</p>
+        }
+        <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          @for (garden of visibleGardens(); track garden.id) {
+            <li class="storybook-panel rounded-2xl p-4">
+              <div class="relative aspect-[1376/768] overflow-hidden rounded-xl bg-[#E4EAC8]" aria-hidden="true">
+                <img [src]="personalImagePath" alt="" class="absolute inset-0 h-full w-full" loading="lazy" />
+                @for (plant of previews().get(garden.id) ?? []; track plant.id) {
+                  <app-iso-plant-svg class="absolute -translate-x-1/2 -translate-y-[92%] aspect-[80/96]"
+                    [plantId]="plant.plantId" [style.width.%]="plant.width"
+                    [style.left.%]="plant.x" [style.top.%]="plant.y" />
+                }
+              </div>
+              <div class="mt-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="font-display break-words text-lg font-semibold">{{ garden.ownerName }}</h3>
+                  <p class="text-xs text-[#5A6B4F]">
+                    @if (previews().get(garden.id); as plants) {
+                      {{ plants.length }} planted
+                    } @else {
+                      {{ previews().has(garden.id) ? 'Preview unavailable' : 'Loading preview…' }}
+                    }
+                  </p>
+                </div>
+                <a routerLink="/garden" [queryParams]="{ visit: garden.id }"
+                  [attr.aria-label]="'Visit ' + garden.ownerName + '’s garden'"
+                  class="storybook-btn-primary shrink-0 rounded-full px-4 py-2 text-sm">Visit Garden</a>
+              </div>
+            </li>
+          }
+        </ul>
+        @if (personalGardens().length > pageSize) {
+          <div class="mt-4 flex items-center justify-end gap-4 text-sm">
+            <button type="button" [disabled]="page() === 0" (click)="loadPage(page() - 1)" class="underline disabled:opacity-40">Previous</button>
+            <button type="button" [disabled]="(page() + 1) * pageSize >= personalGardens().length"
+              (click)="loadPage(page() + 1)" class="underline disabled:opacity-40">Next</button>
+          </div>
+        }
+
+        <h2 class="mt-10 font-display text-2xl font-semibold">Shared gardens</h2>
+        <div class="mt-4 grid gap-6 lg:grid-cols-2">
           <form (ngSubmit)="createGarden()" class="storybook-panel rounded-2xl p-5">
             <h2 class="font-display text-xl font-semibold">Create a garden</h2>
             <label class="mt-4 block text-sm font-medium" for="shared-name">Garden name</label>
@@ -54,7 +114,7 @@ import { GardenStore } from '../core/garden.store';
         </div>
 
         <div class="mt-10 flex items-center justify-between gap-4">
-          <h2 class="font-display text-2xl font-semibold">Discover gardens</h2>
+          <h2 class="font-display text-xl font-semibold">Community gardens</h2>
           <button type="button" (click)="refresh()" class="text-sm underline">Refresh</button>
         </div>
         @if (loading()) {
@@ -93,10 +153,19 @@ import { GardenStore } from '../core/garden.store';
   `,
 })
 export class SharedGardensPage {
+  protected readonly personalImagePath = PERSONAL_GARDEN_IMAGE_PATH;
   private readonly api = inject(BloomtimeDataService);
   private readonly route = inject(ActivatedRoute);
   protected readonly auth = inject(GardenStore);
   protected readonly gardens = signal<SharedGardenSummary[]>([]);
+  protected readonly personalGardens = signal<PersonalGardenSummary[]>([]);
+  protected readonly personalLoading = signal(false);
+  protected readonly personalError = signal('');
+  protected readonly pageSize = 6;
+  protected readonly page = signal(0);
+  protected readonly previews = signal(new Map<number, GardenPreview[] | null>());
+  private personalGeneration = 0;
+  private readonly pendingPreviews = new Set<number>();
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -113,23 +182,101 @@ export class SharedGardensPage {
       ? `/shared-gardens?invite=${encodeURIComponent(invite)}`
       : '/shared-gardens';
     effect(() => {
-      if (!this.auth.restoringSession() && this.auth.isAuthenticated()) {
+      if (this.auth.restoringSession()) return;
+      this.gardens.set([]);
+      this.loading.set(false);
+      this.error.set('');
+      this.personalGeneration++;
+      this.personalLoading.set(false);
+      this.personalError.set('');
+      this.personalGardens.set([]);
+      this.previews.set(new Map());
+      this.pendingPreviews.clear();
+      if (this.auth.currentUser()) {
         void this.refresh();
-      } else if (!this.auth.restoringSession()) {
-        this.gardens.set([]);
+        void this.refreshPersonal();
       }
     });
   }
 
+  protected visibleGardens(): PersonalGardenSummary[] {
+    const start = this.page() * this.pageSize;
+    return this.personalGardens().slice(start, start + this.pageSize);
+  }
+
+  protected async refreshPersonal(): Promise<void> {
+    const generation = ++this.personalGeneration;
+    this.personalLoading.set(true);
+    this.personalError.set('');
+    this.personalGardens.set([]);
+    this.previews.set(new Map());
+    this.pendingPreviews.clear();
+    try {
+      const gardens = await this.api.discoverPersonalGardens();
+      if (generation !== this.personalGeneration || !this.auth.isAuthenticated()) return;
+      this.personalGardens.set(gardens);
+      this.loadPage(0);
+    } catch (error) {
+      if (generation === this.personalGeneration) {
+        this.personalError.set(error instanceof Error ? error.message : 'Could not load personal gardens.');
+      }
+    } finally {
+      if (generation === this.personalGeneration) this.personalLoading.set(false);
+    }
+  }
+
+  protected loadPage(page: number): void {
+    this.page.set(page);
+    const generation = this.personalGeneration;
+    for (const garden of this.visibleGardens()) {
+      if (!this.previews().has(garden.id) && !this.pendingPreviews.has(garden.id)) {
+        this.pendingPreviews.add(garden.id);
+        void this.loadPreview(garden.id, generation);
+      }
+    }
+  }
+
+  private async loadPreview(id: number, generation: number): Promise<void> {
+    let plants: GardenPreview[] | null = null;
+    try {
+      const snapshot = await this.api.getGarden({ kind: 'visit', id });
+      if (snapshot.id !== id || snapshot.mapKey !== 'personal-v1') throw new Error('Unexpected garden.');
+      plants = [...snapshot.objects]
+        .sort((a, b) => a.gridRow + a.gridCol - b.gridRow - b.gridCol)
+        .map((object) => {
+          const plant = PLANT_CATALOG.find(entry => entry.id === object.assetId || entry.id === object.itemId);
+          if (!plant) throw new Error('Unknown garden object.');
+          const offset = (object.footprint - 1) / 2;
+          const point = gridToScreen(object.gridRow + offset, object.gridCol + offset, PERSONAL_ISO_BASIS);
+          return {
+            id: object.id, plantId: plant.id,
+            x: point.x * 100 / WORLD_WIDTH,
+            y: point.y * 100 / WORLD_HEIGHT,
+            width: object.width * 100 / WORLD_WIDTH,
+          };
+        });
+    } catch {
+      // A failed preview must not prevent visiting the other gardens.
+    }
+    if (generation === this.personalGeneration) {
+      this.pendingPreviews.delete(id);
+      this.previews.update((current) => new Map(current).set(id, plants));
+    }
+  }
+
   protected async refresh(): Promise<void> {
+    const user = this.auth.currentUser();
     this.error.set('');
     this.loading.set(true);
     try {
-      this.gardens.set(await this.api.discoverGardens());
+      const gardens = await this.api.discoverGardens();
+      if (this.auth.currentUser() === user) this.gardens.set(gardens);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Could not load shared gardens.');
+      if (this.auth.currentUser() === user) {
+        this.error.set(error instanceof Error ? error.message : 'Could not load shared gardens.');
+      }
     } finally {
-      this.loading.set(false);
+      if (this.auth.currentUser() === user) this.loading.set(false);
     }
   }
 

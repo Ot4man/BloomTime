@@ -22,6 +22,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         <span class="hidden sm:inline">Select</span>
       </button>
 
+      @if (editable()) {
       <button
         type="button"
         (click)="modeChange.emit('PLANT')"
@@ -88,6 +89,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         <span class="hidden md:inline">Decor</span>
       </button>
 
+      }
       <div class="mx-0.5 h-5 w-px bg-[#35452E]/18"></div>
 
       <!-- Camera Controls -->
@@ -130,6 +132,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         </mat-icon>
       </button>
 
+      @if (editable()) {
       <div class="mx-0.5 hidden h-5 w-px bg-[#35452E]/18 sm:block"></div>
 
       <a
@@ -150,10 +153,12 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
       >
         <mat-icon class="!h-[17px] !w-[17px] !text-[17px]">settings</mat-icon>
       </button>
+      }
     </div>
   `,
 })
 export class IsoToolbar {
+  readonly editable = input.required<boolean>();
   readonly mode = input<GardenToolMode>('SELECT');
   readonly zoom = input<number>(1);
   readonly isFullscreen = input<boolean>(false);

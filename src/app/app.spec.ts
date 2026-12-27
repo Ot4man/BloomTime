@@ -1,11 +1,62 @@
-import {TestBed} from '@angular/core/testing';
+import {TestBed, type ComponentFixture} from '@angular/core/testing';
 import {App} from './app';
 import { provideRouter, Router } from '@angular/router';
 import { routes } from './app.routes';
-import { BloomtimeApiService } from './core/bloomtime-api.service';
+import { BloomtimeApiError, BloomtimeApiService } from './core/bloomtime-api.service';
+import type { GardenObject, GardenSnapshot } from './core/bloomtime-data.service';
+import { gridToScreen, PERSONAL_ISO_BASIS, CAMPUS_ISO_BASIS } from './core/isometric-world';
 import { GardenStore } from './core/garden.store';
+import { vi } from 'vitest';
 
 describe('App', () => {
+  const daisy: GardenObject = {
+    id: 17, itemId: 'daisy', assetId: 'daisy', name: 'Daisy', contributorId: 1,
+    contributorName: 'Alice', gridRow: 17, gridCol: 23, footprint: 1,
+    placedAt: '2026-12-26T10:00:00Z', modifiedAt: '2026-12-26T10:00:00Z',
+    width: 44, height: 53, anchorX: 0.5, anchorY: 0.92,
+  };
+  const personal: GardenSnapshot = {
+    id: 2, mapKey: 'personal-v1', rows: 44, cols: 44, revision: 3, objects: [],
+    terrain: Array(44).fill('G'.repeat(44)), name: 'Alice', role: 'OWNER',
+    canEdit: true, communityCampus: false,
+  };
+
+  async function render(url: string) {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl(url);
+    await settle(fixture);
+    return fixture;
+  }
+
+  async function settle(fixture: ComponentFixture<App>) {
+    fixture.detectChanges();
+    // Let the component's asynchronous snapshot and inventory requests settle.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function clickTile(fixture: ComponentFixture<App>, row: number, col: number, shared = false) {
+    const viewport: HTMLElement = fixture.nativeElement.querySelector('app-iso-garden-world .touch-none');
+    const stage = viewport.firstElementChild as HTMLElement;
+    const [x, y, scale] = stage.style.transform.match(/-?[\d.]+/g)!.map(Number);
+    const center = gridToScreen(row, col, shared ? CAMPUS_ISO_BASIS : PERSONAL_ISO_BASIS);
+    viewport.dispatchEvent(new MouseEvent('pointerup', {
+      clientX: x + center.x * scale, clientY: y + center.y * scale, bubbles: true,
+    }));
+    fixture.detectChanges();
+  }
+
+  function clickButton(fixture: ComponentFixture<App>, label: string) {
+    const buttons: NodeListOf<HTMLButtonElement> = fixture.nativeElement.querySelectorAll('button');
+    const button = Array.from(buttons).find(element => element.textContent?.trim().endsWith(label));
+    expect(button).toBeDefined();
+    button!.click();
+    fixture.detectChanges();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
@@ -15,12 +66,15 @@ describe('App', () => {
           provide: BloomtimeApiService,
           useValue: {
             post: async () => ({ user: { id: 1 }, token: 'test' }),
-            setAccessToken: () => {},
+            patch: vi.fn(),
+            delete: vi.fn(),
+            setAccessToken: vi.fn(),
             get: async (path: string) => path === '/sessions' ? [{
               id: 1, flowerId: 1, durationMinutes: 25, status: 'PAUSED',
               elapsedSeconds: 600, startedAt: null, completedAt: null,
               createdAt: '2026-12-26T10:00:00Z',
-            }] : { objects: [], wallet: { xp: 0 }, inventory: [], catalog: [] },
+            }] : path === '/economy' ? { wallet: { xp: 0, coins: 0 }, inventory: [{ itemId: 'daisy', quantity: 1 }], catalog: [] }
+              : path === '/gardens/personal' ? personal : [],
           },
         },
       ],
@@ -39,12 +93,162 @@ describe('App', () => {
     const store = TestBed.inject(GardenStore);
     fixture.detectChanges();
     await fixture.whenStable();
-    for (const url of ['/focus', '/garden', '/garden?shared=3', '/session-history']) {
+    for (const url of ['/focus', '/garden', '/garden?visit=2', '/garden?shared=3', '/session-history']) {
       await router.navigateByUrl(url);
       fixture.detectChanges();
       await fixture.whenStable();
       expect(store.activeSession()?.id).toBe(1);
       expect(fixture.nativeElement.textContent.match(/15:00/g)?.length).toBe(1);
     }
+  });
+
+  it('keeps visits read-only and ignores responses from a previous garden', async () => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    const api = TestBed.inject(BloomtimeApiService);
+    const originalGet = api.get.bind(api);
+    let finishVisit!: (value: unknown) => void;
+    const delayed = new Promise(resolve => { finishVisit = resolve; });
+    const garden = { id: 1, name: 'My garden', mapKey: 'personal-v1', role: 'OWNER',
+      objects: [], canEdit: true, rows: 44, cols: 44 };
+    const get = vi.spyOn(api, 'get').mockImplementation(async path => {
+      if (path === '/gardens/personal') return garden;
+      if (path === '/gardens/personal/2') return delayed;
+      if (path === '/gardens/personal/3') return { ...garden, id: 3, name: 'Visitor garden', canEdit: false, role: null };
+      return originalGet(path);
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await router.navigateByUrl('/garden');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(get).toHaveBeenCalledWith('/gardens/personal');
+    expect(fixture.nativeElement.querySelector('[title="Plant flowers"]')).toBeTruthy();
+    await router.navigateByUrl('/garden?visit=2');
+    fixture.detectChanges();
+    expect(get).toHaveBeenCalledWith('/gardens/personal/2');
+    await router.navigateByUrl('/garden?visit=3&item=daisy');
+    fixture.detectChanges();
+    finishVisit({ ...garden, id: 2, name: 'Old garden' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Visitor garden');
+    expect(fixture.nativeElement.textContent).not.toContain('Old garden');
+    expect(fixture.nativeElement.querySelector('[title="Plant flowers"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[title="Settings"]')).toBeNull();
+    await router.navigateByUrl('/garden?visit=2&shared=3');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Invalid garden link.');
+    expect(get).not.toHaveBeenCalledWith('/gardens/3');
+  });
+
+  it('uses the same owner endpoint for both personal links and rejects the retired map', async () => {
+    const get = vi.spyOn(TestBed.inject(BloomtimeApiService), 'get');
+    const fixture = await render('/garden?map=personal-v1');
+    expect(get).toHaveBeenCalledWith('/gardens/personal');
+    expect(fixture.nativeElement.querySelector('[title="Plant flowers"]')).toBeTruthy();
+    await TestBed.inject(Router).navigateByUrl('/garden?map=youcode-v1');
+    await settle(fixture);
+    expect(fixture.nativeElement.textContent).toContain('Invalid garden link.');
+    expect(fixture.nativeElement.querySelector('[title="Plant flowers"]')).toBeNull();
+  });
+
+  it('inspects a visitor object without inventory or mutation controls', async () => {
+    const api = TestBed.inject(BloomtimeApiService);
+    const get = vi.spyOn(api, 'get');
+    get.mockResolvedValueOnce([]).mockResolvedValueOnce({
+      ...personal, id: 8, role: null, canEdit: false, objects: [daisy],
+    });
+    const fixture = await render('/garden?visit=8&item=daisy');
+    clickTile(fixture, 17, 23);
+    expect(fixture.nativeElement.textContent).toContain('Planted by Alice');
+    expect(fixture.nativeElement.textContent).toContain('Read-only visit');
+    expect(fixture.nativeElement.querySelector('[aria-label="Zoom in"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[title="Open flower inventory"]')).toBeNull();
+    expect(get).not.toHaveBeenCalledWith('/economy');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+    clickTile(fixture, 18, 23);
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('app-iso-context-menu')).toBeNull();
+  });
+
+  it('plants and returns an item using the latest server revision', async () => {
+    const api = TestBed.inject(BloomtimeApiService);
+    const post = vi.spyOn(api, 'post');
+    const fixture = await render('/garden?item=daisy');
+    post.mockResolvedValueOnce({ ...personal, revision: 4, objects: [daisy] });
+    clickTile(fixture, 17, 23);
+    await settle(fixture);
+    expect(post).toHaveBeenCalledWith('/gardens/personal/objects', { itemId: 'daisy', row: 17, col: 23, revision: 3 });
+    clickTile(fixture, 17, 23);
+    clickButton(fixture, 'Remove');
+    vi.mocked(api.delete).mockResolvedValueOnce({ ...personal, revision: 5 });
+    clickButton(fixture, 'Confirm Return');
+    await settle(fixture);
+    expect(api.delete).toHaveBeenCalledWith('/gardens/personal/objects/17?revision=4');
+    expect(fixture.nativeElement.textContent).not.toContain('Planted by Alice');
+  });
+
+  it('reloads a conflicting garden without resubmitting the placement', async () => {
+    const api = TestBed.inject(BloomtimeApiService);
+    const post = vi.spyOn(api, 'post');
+    const get = vi.spyOn(api, 'get');
+    const fixture = await render('/garden?item=daisy');
+    get.mockResolvedValueOnce({ ...personal, revision: 4, objects: [daisy] });
+    post.mockRejectedValueOnce(new BloomtimeApiError('Garden changed', 409));
+    clickTile(fixture, 17, 23);
+    await settle(fixture);
+    expect(post.mock.calls.filter(([path]) => path === '/gardens/personal/objects')).toHaveLength(1);
+    expect(get.mock.calls.filter(([path]) => path === '/gardens/personal')).toHaveLength(2);
+    expect(fixture.nativeElement.textContent).toContain('Garden changed');
+    clickTile(fixture, 17, 23);
+    expect(fixture.nativeElement.textContent).toContain('Planted by Alice');
+  });
+
+  it.each(['MEMBER', 'ADMIN', 'OWNER'] as const)('enforces shared %s contribution permissions', async role => {
+    const api = TestBed.inject(BloomtimeApiService);
+    const get = vi.spyOn(api, 'get');
+    get.mockResolvedValueOnce([]).mockResolvedValueOnce({
+      ...personal, id: 8, mapKey: 'youcode-v1', rows: 28, cols: 28, role,
+      terrain: Array(28).fill('G'.repeat(28)),
+      objects: [daisy, { ...daisy, id: 18, contributorId: 2, contributorName: 'Bob', gridRow: 18 }],
+    });
+    const fixture = await render('/garden?shared=8');
+    expect(get).toHaveBeenCalledWith('/gardens/8');
+    clickTile(fixture, 18, 23, true);
+    const actions = () => fixture.nativeElement.querySelector('[role="dialog"]')?.textContent;
+    expect(actions()).toContain('Planted by Bob');
+    expect(actions()).not.toContain('inventory_2');
+    expect(actions()?.includes('open_with')).toBe(role !== 'MEMBER');
+    clickTile(fixture, 17, 23, true);
+    expect(actions()).toContain('inventory_2');
+    expect(actions()).toContain('open_with');
+  });
+
+  it('loads six discovery previews at a time and reuses them when paging back', async () => {
+    const get = vi.spyOn(TestBed.inject(BloomtimeApiService), 'get');
+    const summaries = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, ownerName: 'Owner ' + (i + 1) }));
+    get.mockImplementation(async path => {
+      if (path === '/gardens/personal/discover') return summaries as never;
+      if (path.startsWith('/gardens/personal/')) {
+        return { ...personal, id: Number(path.split('/').pop()), objects: [daisy] } as never;
+      }
+      return [] as never;
+    });
+    const fixture = await render('/shared-gardens');
+    const links = () => fixture.nativeElement.querySelectorAll('a[href*="visit="]');
+    expect(links()).toHaveLength(6);
+    expect(fixture.nativeElement.textContent).toContain('1 planted');
+    expect(get).not.toHaveBeenCalledWith('/gardens/personal/7');
+    clickButton(fixture, 'Next');
+    await settle(fixture);
+    expect(links()).toHaveLength(1);
+    expect(links()[0].getAttribute('href')).toBe('/garden?visit=7');
+    clickButton(fixture, 'Previous');
+    await settle(fixture);
+    expect(links()).toHaveLength(6);
+    expect(get.mock.calls.filter(([path]) => /^\/gardens\/personal\/\d+$/.test(path))).toHaveLength(7);
   });
 });

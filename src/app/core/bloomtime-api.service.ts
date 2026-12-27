@@ -13,9 +13,11 @@ export class BloomtimeApiError extends Error {
 @Injectable({ providedIn: 'root' })
 export class BloomtimeApiService {
   private accessToken: string | null = null;
+  private onUnauthorized?: () => void;
 
-  setAccessToken(token: string | null): void {
+  setAccessToken(token: string | null, onUnauthorized?: () => void): void {
     this.accessToken = token;
+    this.onUnauthorized = onUnauthorized;
   }
 
   get<T>(path: string, headers?: HeadersInit): Promise<T> {
@@ -48,8 +50,10 @@ export class BloomtimeApiService {
     if (init.body !== undefined) {
       headers.set('Content-Type', 'application/json');
     }
-    if (this.accessToken && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${this.accessToken}`);
+    const publicAuthRequest = path.startsWith('/auth/') && path !== '/auth/me';
+    const token = publicAuthRequest || headers.has('Authorization') ? null : this.accessToken;
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
     }
 
     const response = await fetch(`/api${path}`, {
@@ -59,6 +63,10 @@ export class BloomtimeApiService {
     });
 
     if (!response.ok) {
+      // A delayed response from a previous login must not invalidate the new session.
+      if (response.status === 401 && token && token === this.accessToken) {
+        this.onUnauthorized?.();
+      }
       let message = `Request failed (${response.status}).`;
       const text = await response.text();
       if (text) {

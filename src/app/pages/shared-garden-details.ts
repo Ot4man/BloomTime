@@ -149,6 +149,11 @@ export class SharedGardenDetailsPage {
   }
 
   private async refresh(gardenId = this.gardenId()): Promise<void> {
+    const user = this.auth.currentUser();
+    const isCurrent = () => user === this.auth.currentUser() && gardenId === this.gardenId();
+    this.garden.set(null);
+    this.members.set([]);
+    this.invitations.set([]);
     if (!Number.isSafeInteger(gardenId) || gardenId <= 0) {
       this.error.set('Invalid shared garden.');
       this.loading.set(false);
@@ -158,19 +163,24 @@ export class SharedGardenDetailsPage {
     this.loading.set(true);
     try {
       const summaries = await this.api.discoverGardens();
+      if (!isCurrent()) return;
       const current = summaries.find((item) => item.id === gardenId) ?? null;
-      if (!current) throw new Error('Shared garden not found or you are not a member.');
-      if (gardenId !== this.gardenId()) return;
+      if (!current?.role) throw new Error('Shared garden not found or you are not a member.');
+      const members = await this.api.getMembers(gardenId);
+      if (!isCurrent()) return;
+      const invitations = current.role === 'OWNER' ? await this.api.getInvitations(gardenId) : [];
+      if (!isCurrent()) return;
       this.garden.set(current);
       this.editName = current.name;
       this.editDescription = current.description;
       this.editVisibility = current.visibility;
-      this.members.set(await this.api.getMembers(gardenId));
-      this.invitations.set(current.role === 'OWNER' ? await this.api.getInvitations(gardenId) : []);
+      this.members.set(members);
+      this.invitations.set(invitations);
     } catch (error) {
+      if (!isCurrent()) return;
       this.error.set(error instanceof Error ? error.message : 'Could not load shared garden details.');
     } finally {
-      this.loading.set(false);
+      if (isCurrent()) this.loading.set(false);
     }
   }
 

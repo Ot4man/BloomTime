@@ -1,5 +1,7 @@
 import {
   CAMPUS_ISO_BASIS,
+  YOUCODE_ISO_BASIS,
+  PERSONAL_ISO_BASIS,
   buildTerrainTiles,
   checkFootprintPlacement,
   classifyTerrainAtWorldPoint,
@@ -9,6 +11,21 @@ import {
 } from './isometric-world';
 
 describe('isometric-world', () => {
+  it('keeps the original cottage coordinates aligned inside the enlarged grid', () => {
+    expect(gridToScreen(13, 13, PERSONAL_ISO_BASIS)).toEqual({ x: 688, y: 235 });
+    expect(gridToScreen(17, 23, PERSONAL_ISO_BASIS)).toEqual({ x: 868, y: 389 });
+  });
+
+  it('keeps existing YouCode plants in place when extending the lawn', () => {
+    expect(gridToScreen(20, 20, YOUCODE_ISO_BASIS)).toEqual({ x: 688, y: 184 });
+    for (const [row, col] of [[48, 18], [16, 35], [60, 35], [38, 60]]) {
+      const point = gridToScreen(row, col, YOUCODE_ISO_BASIS);
+      const tile = screenToGrid(point.x, point.y, YOUCODE_ISO_BASIS);
+      expect(tile.row).toBeCloseTo(row);
+      expect(tile.col).toBeCloseTo(col);
+    }
+  });
+
   it('screenToGrid is the exact inverse of gridToScreen', () => {
     for (const [r, c] of [
       [0, 0],

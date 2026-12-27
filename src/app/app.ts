@@ -127,7 +127,7 @@ import { GardenStore } from './core/garden.store';
           You must cancel your current session first. Cancelling earns no XP or coins.
         </p>
         <div class="flex flex-wrap gap-3">
-          <button type="button" autofocus class="rounded-full border px-4 py-2"
+          <button type="button" class="rounded-full border px-4 py-2"
             (click)="store.replacement.set(null)">Keep current session</button>
           <button type="button" class="storybook-btn-primary rounded-full px-4 py-2"
             (click)="store.confirmReplacement()">Cancel and start new</button>

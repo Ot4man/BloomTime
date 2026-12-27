@@ -10,6 +10,7 @@ export class EconomyStore {
   private readonly api = inject(BloomtimeDataService);
   private readonly auth = inject(GardenStore);
   private readonly pendingPurchaseKeys = new Map<string, string>();
+  private loadVersion = 0;
 
   readonly snapshot = signal<EconomySnapshot | null>(null);
   readonly loading = signal(false);
@@ -26,13 +27,19 @@ export class EconomyStore {
     });
     effect(() => {
       if (!this.auth.restoringSession() && !this.auth.currentUser()) {
+        this.loadVersion++;
         this.snapshot.set(null);
+        this.loading.set(false);
+        this.error.set('');
+        this.notice.set('');
         this.pendingItemId.set(null);
       }
     });
   }
 
   async refresh(preserveError = false): Promise<void> {
+    const version = ++this.loadVersion;
+    const user = this.auth.currentUser();
     if (!preserveError) this.error.set('');
     if (!this.auth.isAuthenticated()) {
       this.snapshot.set(null);
@@ -40,11 +47,13 @@ export class EconomyStore {
     }
     this.loading.set(true);
     try {
-      this.snapshot.set(await this.api.getEconomy());
+      const snapshot = await this.api.getEconomy();
+      if (version === this.loadVersion && user === this.auth.currentUser()) this.snapshot.set(snapshot);
     } catch (error) {
+      if (version !== this.loadVersion || user !== this.auth.currentUser()) return;
       this.error.set(error instanceof Error ? error.message : 'Could not load the marketplace.');
     } finally {
-      this.loading.set(false);
+      if (version === this.loadVersion) this.loading.set(false);
     }
   }
 

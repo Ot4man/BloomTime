@@ -5,7 +5,14 @@ export type SessionStatus = 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 export interface FocusSession {
   id: number;
   flowerId: number;
+  flower?: Pick<Flower, 'id' | 'slug' | 'name' | 'description'> & {
+    imageUrl: string;
+    accentColor: string;
+    unlockSessions: number;
+  };
   durationMinutes: 5 | 15 | 25;
+  totalDurationSeconds?: number;
+  growthPercentage?: number;
   elapsedSeconds: number;
   accumulatedElapsedSeconds?: number;
   status: SessionStatus;
