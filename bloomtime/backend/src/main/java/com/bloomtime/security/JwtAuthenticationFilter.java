@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import io.jsonwebtoken.JwtException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -39,16 +41,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = authHeader.substring(7).trim();
         try {
-            Long userId = jwtService.parseUserId(token);
+            var identity = jwtService.parseIdentity(token);
             if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                userRepository.findById(userId).ifPresent(user -> {
+                userRepository.findById(identity.id()).filter(user -> user.isActive()
+                        && user.getTokenVersion() == identity.version()).ifPresent(user -> {
                     UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(user.getId(), null, List.of());
+                            new UsernamePasswordAuthenticationToken(user.getId(), null,
+                                    List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())));
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 });
             }
-        } catch (RuntimeException ignored) {
+        } catch (JwtException | IllegalArgumentException ignored) {
             SecurityContextHolder.clearContext();
         }
 

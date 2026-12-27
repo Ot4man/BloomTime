@@ -32,6 +32,7 @@ public class PersonalGardenService {
             SELECT g.id, g.map_key, g.revision, u.display_name AS name, g.owner_id
             FROM gardens g JOIN users u ON u.id = g.owner_id
             WHERE g.visibility = 'PERSONAL' AND g.personal_slot = ? AND g.map_key = ?
+              AND g.garden_status = 'ACTIVE' AND u.account_status = 'ACTIVE'
             """;
     private final List<String> campusTerrain;
     private final List<String> communityTerrain;
@@ -78,6 +79,7 @@ public class PersonalGardenService {
                 SELECT g.id, u.display_name AS owner_name
                 FROM gardens g JOIN users u ON u.id = g.owner_id
                 WHERE g.visibility = 'PERSONAL' AND g.personal_slot = ? AND g.map_key = ?
+                  AND g.garden_status = 'ACTIVE' AND u.account_status = 'ACTIVE'
                 ORDER BY u.display_name, g.id
                 """).params(LAWN, LAWN).query(PersonalSummary.class).list();
     }
@@ -225,7 +227,7 @@ public class PersonalGardenService {
     }
 
     private Garden sharedGarden(long gardenId) {
-        return jdbc.sql("SELECT id, map_key, revision, name, owner_id FROM gardens WHERE id = ? AND visibility <> 'PERSONAL'")
+        return jdbc.sql("SELECT id, map_key, revision, name, owner_id FROM gardens WHERE id = ? AND visibility <> 'PERSONAL' AND garden_status = 'ACTIVE'")
                 .param(gardenId).query(Garden.class).optional()
                 .orElseThrow(() -> new ResourceNotFoundException("Shared garden not found."));
     }
@@ -272,7 +274,11 @@ public class PersonalGardenService {
     }
 
     private GardenSnapshot advance(Garden garden, Role role) {
-        jdbc.sql("UPDATE gardens SET revision = revision + 1 WHERE id = ?").param(garden.id()).update();
+        int changed = jdbc.sql("""
+                UPDATE gardens SET revision = revision + 1
+                WHERE id = ? AND garden_status = 'ACTIVE' AND revision = ?
+                """).params(garden.id(), garden.revision()).update();
+        if (changed != 1) throw new ConflictException("Your garden changed. Please refresh.");
         return snapshot(new Garden(garden.id(), garden.mapKey(), garden.revision() + 1, garden.name(), garden.ownerId()), role);
     }
 

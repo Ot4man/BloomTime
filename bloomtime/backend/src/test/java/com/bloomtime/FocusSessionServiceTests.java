@@ -49,6 +49,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -107,6 +108,10 @@ class FocusSessionServiceTests {
                         .getContentAsString(StandardCharsets.UTF_8)
                         .replace("owner_id bigint NOT NULL UNIQUE REFERENCES", "owner_id bigint NOT NULL REFERENCES")
                         .replace("INSERT INTO gardens (owner_id) SELECT id FROM users;", "");
+                gardenSchema += """
+                        ALTER TABLE gardens ADD COLUMN garden_status varchar(10) NOT NULL DEFAULT 'ACTIVE';
+                        ALTER TABLE gardens ADD COLUMN created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP;
+                        """;
                 new ResourceDatabasePopulator(new ClassPathResource("db/migration/V3__economy.sql"),
                         new ByteArrayResource(gardenSchema.getBytes(StandardCharsets.UTF_8)),
                         new ClassPathResource("db/migration/V6__shared_gardens.sql"))
@@ -124,6 +129,94 @@ class FocusSessionServiceTests {
 
         aliceId = authService.register(new RegisterRequest("Alice", "alice@example.com", "strongPass123")).user().id();
         bobId = authService.register(new RegisterRequest("Bob", "bob@example.com", "strongPass123")).user().id();
+    }
+
+    @Test
+    void profileIsPrivateAndOnlyAllowsValidatedSelfUpdates() throws Exception {
+        String alice = bearer("alice");
+        String bob = bearer("bob");
+        String update = """
+                {"displayName":"Alice Rose","username":"alice_rose","biography":"Hello","avatar":"fox"}
+                """;
+        mvc.perform(get("/api/profile")).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/profile").header("Authorization", alice).contentType("application/json").content(update))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.avatar").value("fox"));
+        mvc.perform(get("/api/profile").header("Authorization", alice))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("alice_rose"))
+                .andExpect(jsonPath("$.displayName").value("Alice Rose")).andExpect(jsonPath("$.biography").value("Hello"))
+                .andExpect(jsonPath("$.focusMinutes").value(0)).andExpect(jsonPath("$.planted").value(0))
+                .andExpect(jsonPath("$.email").doesNotExist());
+        for (String invalid : java.util.List.of(update.replace("fox", "../bad"), update.replace("alice_rose", "A"),
+                update.replace("{", "{\"role\":\"ADMIN\","), update.replace("{", "{\"id\":" + aliceId + ","))) {
+            mvc.perform(put("/api/profile").header("Authorization", bob).contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(put("/api/profile").header("Authorization", bob).contentType("application/json").content(update))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/profile").header("Authorization", bob))
+                .andExpect(jsonPath("$.displayName").value("Bob"));
+    }
+
+    private String bearer(String name) {
+        return "Bearer " + authService.login(new LoginRequest(name + "@example.com", "strongPass123")).token();
+    }
+
+    private void moderate(String admin, String target, String state, int expected) throws Exception {
+        mvc.perform(patch("/api/admin/" + target).header("Authorization", admin)
+                .contentType("application/json").content("{\"status\":\"" + state + "\"}"))
+                .andExpect(status().is(expected));
+    }
+
+    @Test
+    void adminCanBlockAndRestoreButOldSessionsStayRevoked() throws Exception {
+        String bob = bearer("bob");
+        mvc.perform(get("/api/admin/overview")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/overview").header("Authorization", bob)).andExpect(status().isForbidden());
+        for (String path : java.util.List.of("users", "gardens")) {
+            mvc.perform(get("/api/admin/" + path).header("Authorization", bob)).andExpect(status().isForbidden());
+        }
+        moderate(bob, "users/" + aliceId, "BLOCKED", 403);
+        moderate(bob, "gardens/" + gardens.read(aliceId, "personal-v1").id(), "ARCHIVED", 403);
+        jdbc.update("UPDATE users SET account_role='ADMIN' WHERE id=?", aliceId);
+        String admin = bearer("alice");
+        mvc.perform(get("/api/admin/overview").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(2));
+        mvc.perform(get("/api/admin/users?search=Bob").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].passwordHash").doesNotExist());
+        moderate(admin, "users/" + aliceId, "BLOCKED", 403);
+        moderate(admin, "users/" + bobId, "BLOCKED", 204);
+        mvc.perform(get("/api/profile").header("Authorization", bob)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/browser-session").header("X-BloomTime-Session", "1")
+                .cookie(new Cookie("bloomtime_session", bob.substring(7)))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType("application/json")
+                .content("{\"email\":\"bob@example.com\",\"password\":\"strongPass123\"}"))
+                .andExpect(status().isUnauthorized());
+        moderate(admin, "users/" + bobId, "ACTIVE", 204);
+        mvc.perform(post("/api/auth/browser-session").header("X-BloomTime-Session", "1")
+                .cookie(new Cookie("bloomtime_session", bob.substring(7)))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/profile").header("Authorization", bob)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/profile").header("Authorization", bearer("bob"))).andExpect(status().isOk());
+        moderate(admin, "users/" + bobId, "REMOVED", 204);
+        assertThat(userRepository.existsById(bobId)).isTrue();
+        moderate(admin, "users/" + bobId, "ACTIVE", 409);
+    }
+
+    @Test
+    void adminCanArchiveAndRestoreGardensButCannotRemoveYouCode() throws Exception {
+        jdbc.update("UPDATE users SET account_role='ADMIN' WHERE id=?", aliceId);
+        String admin = bearer("alice");
+        long id = gardens.read(bobId, "personal-v1").id();
+        mvc.perform(get("/api/admin/gardens?search=Bob").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(id));
+        moderate(admin, "gardens/" + id, "ARCHIVED", 204);
+        mvc.perform(get("/api/gardens/personal").header("Authorization", bearer("bob"))).andExpect(status().isNotFound());
+        moderate(admin, "gardens/" + id, "ACTIVE", 204);
+        assertThat(gardens.read(bobId, "personal-v1").id()).isEqualTo(id);
+        moderate(admin, "gardens/" + communityId(), "ARCHIVED", 409);
+        moderate(admin, "gardens/" + communityId(), "REMOVED", 409);
+        moderate(admin, "gardens/" + id, "REMOVED", 204);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM gardens WHERE id=?", Integer.class, id)).isEqualTo(1);
     }
 
     @Test
