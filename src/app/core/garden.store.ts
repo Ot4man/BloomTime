@@ -10,6 +10,7 @@ import {
 } from './garden-math';
 
 export interface AuthUser {
+  role?: 'ADMIN' | 'USER';
   id: number;
   displayName: string;
   email: string;
@@ -145,8 +146,12 @@ export class GardenStore {
   }
 
   private setAuthenticatedUser(data: AuthResponsePayload): void {
+    if (this.currentUser()) this.clearAuthenticatedUser();
     this.authToken.set(data.token);
-    this.api.setAccessToken(data.token);
+    this.api.setAccessToken(data.token, () => {
+      this.clearAuthenticatedUser();
+      this.syncError.set('Your session expired. Please sign in again.');
+    });
     this.currentUser.set(data.user);
     this.lastCompleted.set(null);
   }
@@ -188,6 +193,7 @@ export class GardenStore {
   private clearAuthenticatedUser(): void {
     this.loadVersion++;
     this.loadingSessions.set(false);
+    this.changingSession.set(false);
     this.replacement.set(null);
     this.authToken.set(null);
     this.api.setAccessToken(null);
@@ -334,7 +340,7 @@ export class GardenStore {
       return updated;
     } catch (error) {
       if (userId !== this.currentUser()?.id) return null;
-      if (error instanceof BloomtimeApiError && (error.status === 409 || error.status === 401)) {
+      if (error instanceof BloomtimeApiError && error.status === 409) {
         await this.loadSessions();
         if (this.activeSession()?.id !== id) return null;
       }

@@ -65,6 +65,10 @@ import { GardenStore } from './core/garden.store';
 
             <div class="flex items-center gap-2 shrink-0">
               @if (store.isAuthenticated()) {
+                <a routerLink="/profile" class="rounded-full px-2 py-2 text-sm font-semibold hover:bg-[#F4E7CA]">Profile</a>
+                @if (store.currentUser()?.role === 'ADMIN') {
+                  <a routerLink="/admin" class="rounded-full px-2 py-2 text-sm font-semibold hover:bg-[#F4E7CA]">Admin</a>
+                }
                 <button
                   type="button"
                   (click)="signOut()"
@@ -104,6 +108,10 @@ import { GardenStore } from './core/garden.store';
               <a routerLink="/shared-gardens" (click)="closeMobileMenu()" class="py-1">Shared Gardens</a>
               <a routerLink="/session-history" (click)="closeMobileMenu()" class="py-1">Focus History</a>
               @if (store.isAuthenticated()) {
+                <a routerLink="/profile" (click)="closeMobileMenu()" class="py-1">Profile</a>
+                @if (store.currentUser()?.role === 'ADMIN') {
+                  <a routerLink="/admin" (click)="closeMobileMenu()" class="py-1">Admin</a>
+                }
                 <button type="button" (click)="signOut()" class="py-1 text-left">Sign Out</button>
               } @else {
                 <a routerLink="/auth" (click)="closeMobileMenu()" class="py-1">Sign In</a>
@@ -127,7 +135,7 @@ import { GardenStore } from './core/garden.store';
           You must cancel your current session first. Cancelling earns no XP or coins.
         </p>
         <div class="flex flex-wrap gap-3">
-          <button type="button" autofocus class="rounded-full border px-4 py-2"
+          <button type="button" class="rounded-full border px-4 py-2"
             (click)="store.replacement.set(null)">Keep current session</button>
           <button type="button" class="storybook-btn-primary rounded-full px-4 py-2"
             (click)="store.confirmReplacement()">Cancel and start new</button>

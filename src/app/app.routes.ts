@@ -1,6 +1,15 @@
 import { Routes } from '@angular/router';
+import { accountGuard } from './core/account.guard';
 
 export const routes: Routes = [
+  {
+    path: 'profile', canActivate: [accountGuard],
+    loadComponent: () => import('./pages/profile').then(m => m.ProfilePage),
+  },
+  {
+    path: 'admin', canActivate: [accountGuard],
+    loadComponent: () => import('./pages/admin').then(m => m.AdminPage),
+  },
   {
     path: '',
     loadComponent: () => import('./pages/landing').then((m) => m.LandingPage),

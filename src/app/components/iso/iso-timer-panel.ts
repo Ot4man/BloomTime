@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { GardenStore } from '../../core/garden.store';
 import { formatCountdown } from '../../core/garden-math';
 import { RouterLink } from '@angular/router';
@@ -61,7 +61,7 @@ import { MatIconModule } from '@angular/material/icon';
           @if (store.restoringSession()) {
             <span role="status" class="text-xs">Restoring session…</span>
           } @else if (!store.isAuthenticated()) {
-            <a routerLink="/auth" [queryParams]="{ returnTo: '/garden' }" class="text-xs underline">Sign in to start focusing</a>
+            <a routerLink="/auth" [queryParams]="{ returnTo: returnTo() }" class="text-xs underline">Sign in to start focusing</a>
           } @else if (timerState() === 'IDLE') {
             <button
               type="button"
@@ -121,6 +121,7 @@ import { MatIconModule } from '@angular/material/icon';
   `,
 })
 export class IsoTimerPanel {
+  readonly returnTo = input('/garden');
   protected readonly store = inject(GardenStore);
   protected readonly durations: (5 | 15 | 25)[] = [5, 15, 25];
   protected readonly collapsed = signal(false);

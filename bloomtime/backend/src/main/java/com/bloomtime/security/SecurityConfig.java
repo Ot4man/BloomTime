@@ -48,6 +48,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/browser-session").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/auth/browser-session").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/me", "/api/sessions/**").authenticated()
                         .anyRequest().authenticated()
                 )

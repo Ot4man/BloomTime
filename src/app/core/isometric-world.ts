@@ -1,4 +1,6 @@
 export const CLEAN_CAMPUS_IMAGE_PATH = '/assets/campus/youcode-campus-storybook-empty.jpg';
+export const PERSONAL_GARDEN_IMAGE_PATH = '/assets/gardens/personal-cottage.png';
+export const YOUCODE_GARDEN_IMAGE_PATH = '/assets/gardens/youcode-lawn.png';
 export const WORLD_WIDTH = 1376;
 export const WORLD_HEIGHT = 768;
 
@@ -73,13 +75,24 @@ export const CAMPUS_ISO_BASIS: IsoBasis = {
   vy: 11.2,
 };
 
+export const YOUCODE_ISO_BASIS: IsoBasis = {
+  originX: WORLD_WIDTH / 2,
+  // The old origin is now at row 20, column 20.
+  originY: 184 - 40 * 5.45,
+  ux: 16.25,
+  uy: 5.45,
+  vx: -16.25,
+  vy: 5.45,
+};
+
 export const PERSONAL_ISO_BASIS: IsoBasis = {
   originX: WORLD_WIDTH / 2,
-  originY: 116,
-  ux: 34,
-  uy: 15,
-  vx: -34,
-  vy: 15,
+  // Keep the original garden's origin at row 13, column 13.
+  originY: 235 - 26 * 11,
+  ux: 30,
+  uy: 11,
+  vx: -30,
+  vy: 11,
 };
 
 export const GRID_COLS = 28;

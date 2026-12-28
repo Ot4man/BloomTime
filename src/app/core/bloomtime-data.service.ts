@@ -49,8 +49,18 @@ export interface GardenSnapshot {
   objects: GardenObject[];
   terrain: string[];
   name: string;
-  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  role: 'OWNER' | 'ADMIN' | 'MEMBER' | null;
+  canEdit: boolean;
+  communityCampus: boolean;
 }
+
+export interface PersonalGardenSummary {
+  id: number;
+  ownerName: string;
+}
+
+export type EditableGarden = { kind: 'personal'; id?: never } | { kind: 'shared'; id: number };
+export type GardenTarget = EditableGarden | { kind: 'visit'; id: number };
 
 export interface SharedGardenSummary {
   id: number;
@@ -86,34 +96,33 @@ export class BloomtimeDataService {
     return this.api.post('/economy/purchases', { itemId, purchaseKey });
   }
 
-  getGarden(target: string | number): Promise<GardenSnapshot> {
-    if (typeof target === 'number') {
-      return this.api.get(`/gardens/${target}`);
-    }
-    return this.api.get(`/gardens/personal?map=${encodeURIComponent(target)}`);
+  discoverPersonalGardens(): Promise<PersonalGardenSummary[]> {
+    return this.api.get('/gardens/personal/discover');
   }
 
-  placeGardenItem(target: string | number, itemId: string, row: number, col: number, revision: number): Promise<GardenSnapshot> {
+  getGarden(target: GardenTarget): Promise<GardenSnapshot> {
+    if (target.kind === 'visit') return this.api.get(`/gardens/personal/${target.id}`);
+    return this.api.get(this.editablePath(target));
+  }
+
+  private editablePath(target: EditableGarden): string {
+    if (target.kind === 'personal') return '/gardens/personal';
+    if (target.kind === 'shared') return `/gardens/${target.id}`;
+    throw new Error('This garden is read-only.');
+  }
+
+  placeGardenItem(target: EditableGarden, itemId: string, row: number, col: number, revision: number): Promise<GardenSnapshot> {
     const body = { itemId, row, col, revision };
-    if (typeof target === 'number') {
-      return this.api.post(`/gardens/${target}/objects`, body);
-    }
-    return this.api.post(`/gardens/personal/objects?map=${encodeURIComponent(target)}`, body);
+    return this.api.post(`${this.editablePath(target)}/objects`, body);
   }
 
-  moveGardenItem(target: string | number, objectId: number, row: number, col: number, revision: number): Promise<GardenSnapshot> {
+  moveGardenItem(target: EditableGarden, objectId: number, row: number, col: number, revision: number): Promise<GardenSnapshot> {
     const body = { row, col, revision };
-    if (typeof target === 'number') {
-      return this.api.patch(`/gardens/${target}/objects/${objectId}`, body);
-    }
-    return this.api.patch(`/gardens/personal/objects/${objectId}?map=${encodeURIComponent(target)}`, body);
+    return this.api.patch(`${this.editablePath(target)}/objects/${objectId}`, body);
   }
 
-  removeGardenItem(target: string | number, objectId: number, revision: number): Promise<GardenSnapshot> {
-    if (typeof target === 'number') {
-      return this.api.delete(`/gardens/${target}/objects/${objectId}?revision=${revision}`);
-    }
-    return this.api.delete(`/gardens/personal/objects/${objectId}?map=${encodeURIComponent(target)}&revision=${revision}`);
+  removeGardenItem(target: EditableGarden, objectId: number, revision: number): Promise<GardenSnapshot> {
+    return this.api.delete(`${this.editablePath(target)}/objects/${objectId}?revision=${revision}`);
   }
 
   discoverGardens(): Promise<SharedGardenSummary[]> {
