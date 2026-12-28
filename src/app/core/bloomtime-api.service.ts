@@ -32,6 +32,10 @@ export class BloomtimeApiService {
     });
   }
 
+  put<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
   patch<T>(path: string, body?: unknown, headers?: HeadersInit): Promise<T> {
     return this.request<T>(path, {
       method: 'PATCH',

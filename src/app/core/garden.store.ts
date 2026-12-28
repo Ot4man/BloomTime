@@ -10,6 +10,7 @@ import {
 } from './garden-math';
 
 export interface AuthUser {
+  role?: 'ADMIN' | 'USER';
   id: number;
   displayName: string;
   email: string;

@@ -1,0 +1,7 @@
+{
+  "^/api(?:/|\\?|$)": {
+    "target": "https://bloomtime-backend-bloomtime-frontend-relea.rimbra.live",
+    "secure": true,
+    "changeOrigin": true
+  }
+}
