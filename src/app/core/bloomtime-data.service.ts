@@ -5,7 +5,8 @@ export interface MarketplaceItem {
   id: string;
   name: string;
   description: string;
-  category: 'FLOWER' | 'TREE' | 'DECORATION';
+  category: 'FLOWER' | 'TREE' | 'DECORATION' | 'ANIMAL';
+  roamingRadius?: number | null;
   coinPrice: number;
   unlockXp: number;
   assetId: string;
@@ -16,8 +17,35 @@ export interface MarketplaceItem {
   anchorY: number;
 }
 
+export interface Exchange {
+  id: number;
+  exchangeKey: string;
+  xpSpent: number;
+  coinsEarned: number;
+  createdAt: string;
+}
+
+export interface Animal {
+  id: number;
+  ownerId: number;
+  ownerName: string;
+  itemId: string;
+  name: string;
+  customName: string | null;
+  gardenId: number | null;
+  gridRow: number | null;
+  gridCol: number | null;
+  roamingRadius: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+export type PlacedAnimal = Animal & { gardenId: number; gridRow: number; gridCol: number };
+
 export interface EconomySnapshot {
-  wallet: { xp: number; coins: number };
+  animals?: Animal[];
+  wallet: { xp: number; coins: number; availableXp: number };
+  exchangeRate: { xp: number; coins: number };
   catalog: MarketplaceItem[];
   inventory: { itemId: string; quantity: number }[];
 }
@@ -41,6 +69,7 @@ export interface GardenObject {
 }
 
 export interface GardenSnapshot {
+  animals?: PlacedAnimal[];
   id: number;
   mapKey: string;
   rows: number;
@@ -92,12 +121,45 @@ export class BloomtimeDataService {
     return this.api.get<EconomySnapshot>('/economy');
   }
 
-  purchase(itemId: string, purchaseKey: string): Promise<{ purchaseKey: string; itemId: string; coinsSpent: number }> {
+  exchange(xp: number, exchangeKey: string): Promise<{ wallet: EconomySnapshot['wallet']; exchange: Exchange }> {
+    return this.api.post('/economy/exchanges', { xp, exchangeKey });
+  }
+
+  exchangeHistory(before?: number): Promise<Exchange[]> {
+    return this.api.get('/economy/exchanges' + (before ? `?before=${before}` : ''));
+  }
+
+  purchase(itemId: string, purchaseKey: string): Promise<{
+    purchaseKey: string;
+    itemId: string;
+    coinsSpent: number;
+    animal?: Animal | null;
+    wallet: EconomySnapshot['wallet'];
+    quantity: number;
+  }> {
     return this.api.post('/economy/purchases', { itemId, purchaseKey });
   }
 
   discoverPersonalGardens(): Promise<PersonalGardenSummary[]> {
     return this.api.get('/gardens/personal/discover');
+  }
+
+  positionAnimal(animal: Animal, garden: GardenSnapshot, row: number, col: number): Promise<GardenSnapshot> {
+    const path = `/animals/${animal.id}/placement`;
+    const body = { gardenId: garden.id, revision: garden.revision, row, col };
+    return animal.gardenId === null ? this.api.post(path, body) : this.api.patch(path, body);
+  }
+
+  returnAnimal(id: number, garden: GardenSnapshot): Promise<GardenSnapshot> {
+    return this.api.delete(`/animals/${id}/placement?gardenId=${garden.id}&revision=${garden.revision}`);
+  }
+
+  renameAnimal(id: number, customName: string, garden: GardenSnapshot): Promise<GardenSnapshot> {
+    return this.api.patch(`/animals/${id}/name`, { customName, gardenId: garden.id, revision: garden.revision });
+  }
+
+  renameInventoryAnimal(id: number, customName: string): Promise<void> {
+    return this.api.patch(`/animals/${id}/name`, { customName });
   }
 
   getGarden(target: GardenTarget): Promise<GardenSnapshot> {

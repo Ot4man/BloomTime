@@ -15,6 +15,7 @@ import com.bloomtime.service.AuthService;
 import com.bloomtime.service.EconomyService;
 import com.bloomtime.service.FocusSessionService;
 import com.bloomtime.service.PersonalGardenService;
+import com.bloomtime.service.PersonalGardenService.AnimalAction;
 import com.bloomtime.service.SharedGardenService;
 import com.bloomtime.service.SharedGardenService.Role;
 import com.bloomtime.service.SharedGardenService.Visibility;
@@ -112,9 +113,16 @@ class FocusSessionServiceTests {
                         ALTER TABLE gardens ADD COLUMN garden_status varchar(10) NOT NULL DEFAULT 'ACTIVE';
                         ALTER TABLE gardens ADD COLUMN created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP;
                         """;
-                new ResourceDatabasePopulator(new ClassPathResource("db/migration/V3__economy.sql"),
+                String economySchema = new ClassPathResource("db/migration/V3__economy.sql")
+                        .getContentAsString(StandardCharsets.UTF_8)
+                        .replace("category varchar(16) NOT NULL CHECK",
+                                "category varchar(16) NOT NULL CONSTRAINT marketplace_items_category_check CHECK");
+                new ResourceDatabasePopulator(new ByteArrayResource(economySchema.getBytes(StandardCharsets.UTF_8)),
                         new ByteArrayResource(gardenSchema.getBytes(StandardCharsets.UTF_8)),
-                        new ClassPathResource("db/migration/V6__shared_gardens.sql"))
+                        new ClassPathResource("db/migration/V6__shared_gardens.sql"),
+                        new ClassPathResource("db/migration/V10__xp_exchange.sql"),
+                        new ClassPathResource("db/migration/V11__animal_marketplace.sql"),
+                        new ClassPathResource("db/migration/V12__animal_placement.sql"))
                         .execute(dataSource);
             }
         }
@@ -122,6 +130,7 @@ class FocusSessionServiceTests {
 
     @BeforeEach
     void setUp() {
+        jdbc.update("DELETE FROM animal_instances");
         jdbc.update("DELETE FROM wallet_transactions");
         sessionRepository.deleteAll();
         userRepository.deleteAll();
@@ -334,7 +343,7 @@ class FocusSessionServiceTests {
 
         var cancelled = readySession(aliceId);
         sessionService.cancel(cancelled, aliceId);
-        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(0, 0));
+        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(0, 0, 0));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM wallet_transactions", Long.class)).isZero();
     }
 
@@ -347,7 +356,7 @@ class FocusSessionServiceTests {
             assertThat(first.get(10, TimeUnit.SECONDS).status()).isEqualTo(SessionStatus.COMPLETED);
             assertThat(second.get(10, TimeUnit.SECONDS).status()).isEqualTo(SessionStatus.COMPLETED);
         }
-        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(5, 5));
+        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(5, 5, 5));
 
         var key = UUID.randomUUID();
         var bought = economy.purchase(aliceId, "daisy", key);
@@ -355,11 +364,213 @@ class FocusSessionServiceTests {
         assertThatThrownBy(() -> economy.purchase(aliceId, "rose", key)).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> economy.purchase(aliceId, "daisy", UUID.randomUUID()))
                 .isInstanceOf(ConflictException.class);
-        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(5, 0));
+        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(5, 0, 5));
         assertThat(economy.snapshot(aliceId).inventory())
                 .containsExactly(new EconomyService.InventoryEntry("daisy", 1));
         assertThat(economy.snapshot(bobId).inventory()).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM wallet_transactions", Long.class)).isEqualTo(2);
+    }
+
+    @Test
+    void animalPlacementIsOwnedVersionedAndReversible() throws Exception {
+        jdbc.update("INSERT INTO wallets (user_id,xp,coins) VALUES (?,0,300)", aliceId);
+        var duck = economy.purchase(aliceId, "duck", UUID.randomUUID()).animal();
+        var other = economy.purchase(aliceId, "duck", UUID.randomUUID()).animal();
+        economy.purchase(aliceId, "daisy", UUID.randomUUID());
+        var garden = gardens.read(aliceId, "personal-v1");
+        String path = "/api/animals/" + duck.id();
+        String position = """
+                {"gardenId":%d,"revision":0,"row":17,"col":23}
+                """.formatted(garden.id());
+        mvc.perform(post(path + "/placement").contentType("application/json").content(position))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(path + "/placement").header("Authorization", bearer("bob"))
+                .contentType("application/json").content(position)).andExpect(status().isNotFound());
+        String alice = bearer("alice");
+        for (int row : new int[]{-1, 44, 0}) {
+            mvc.perform(post(path + "/placement").header("Authorization", alice).contentType("application/json")
+                    .content(position.replace("17", String.valueOf(row)))).andExpect(status().isConflict());
+        }
+        mvc.perform(post(path + "/placement").header("Authorization", alice).contentType("application/json")
+                .content(position)).andExpect(status().isOk()).andExpect(jsonPath("$.animals[0].gridRow").value(17));
+        assertThat(economy.snapshot(aliceId).animals()).containsExactly(other);
+        assertThatThrownBy(() -> gardens.place(aliceId, "personal-v1", 1, "daisy", 17, 23))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> gardens.changeAnimal(aliceId, other.id(), AnimalAction.PLACE, garden.id(), 1L, 17, 23, null))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> gardens.changeAnimal(aliceId, duck.id(), AnimalAction.PLACE, garden.id(), 1L, 18, 23, null))
+                .isInstanceOf(ConflictException.class);
+        mvc.perform(patch(path + "/placement").header("Authorization", alice).contentType("application/json")
+                .content(position.replace("17", "18"))).andExpect(status().isConflict());
+        mvc.perform(patch(path + "/placement").header("Authorization", alice).contentType("application/json")
+                .content(position.replace("17", "18").replace(":0", ":1"))).andExpect(status().isOk());
+        String name = """
+                {"gardenId":%d,"revision":2,"customName":"  Pip  "}
+                """.formatted(garden.id());
+        mvc.perform(patch(path + "/name").header("Authorization", alice).contentType("application/json")
+                .content(name)).andExpect(status().isOk()).andExpect(jsonPath("$.animals[0].customName").value("Pip"));
+        assertThat(gardens.visit(bobId, garden.id()).animals().getFirst().gridRow()).isEqualTo(18);
+        String release = path + "/placement?gardenId=" + garden.id() + "&revision=3";
+        mvc.perform(delete(release).header("Authorization", bearer("bob"))).andExpect(status().isNotFound());
+        mvc.perform(delete(release).header("Authorization", alice)).andExpect(status().isOk());
+        mvc.perform(delete(release).header("Authorization", alice)).andExpect(status().isConflict());
+        assertThat(economy.snapshot(aliceId).animals()).hasSize(2);
+        assertThat(economy.snapshot(aliceId).animals().getFirst().customName()).isEqualTo("Pip");
+        assertThat(economy.snapshot(aliceId).inventory()).contains(new EconomyService.InventoryEntry("duck", 2));
+        mvc.perform(patch(path + "/name").header("Authorization", alice).contentType("application/json")
+                .content("{\"customName\":\"Fern\"}")).andExpect(status().isNoContent());
+        assertThat(economy.snapshot(aliceId).animals().getFirst().customName()).isEqualTo("Fern");
+    }
+
+    @Test
+    void sharedAnimalsAreVisibleToMembersAndEditableOnlyByTheirOwner() {
+        long gardenId = shared.create(aliceId, "Meadow", "", Visibility.PUBLIC).id();
+        jdbc.update("INSERT INTO wallets (user_id,xp,coins) VALUES (?,0,200)", bobId);
+        var duck = economy.purchase(bobId, "duck", UUID.randomUUID()).animal();
+        assertThatThrownBy(() -> gardens.changeAnimal(bobId, duck.id(), AnimalAction.PLACE, gardenId, 0L, 17, 23, null))
+                .isInstanceOf(ResourceNotFoundException.class);
+        shared.joinPublic(gardenId, bobId);
+        economy.purchase(bobId, "daisy", UUID.randomUUID());
+        gardens.placeShared(bobId, gardenId, 0, "daisy", 17, 23);
+        assertThatThrownBy(() -> gardens.changeAnimal(bobId, duck.id(), AnimalAction.PLACE, gardenId, 1L, 17, 23, null))
+                .isInstanceOf(ConflictException.class);
+        var placed = gardens.changeAnimal(bobId, duck.id(), AnimalAction.PLACE, gardenId, 1L, 18, 23, null);
+        assertThat(gardens.readShared(aliceId, gardenId).animals()).isEqualTo(placed.animals());
+        shared.removeMember(gardenId, aliceId, bobId);
+        var guest = gardens.readShared(bobId, gardenId);
+        assertThat(guest.canEdit()).isFalse();
+        assertThat(guest.role()).isNull();
+        assertThat(guest.animals()).isEqualTo(placed.animals());
+        assertThatThrownBy(() -> gardens.changeAnimal(bobId, duck.id(), AnimalAction.RETURN, gardenId, 2L, null, null, null))
+                .isInstanceOf(ResourceNotFoundException.class);
+        for (var action : java.util.List.of(AnimalAction.MOVE, AnimalAction.RENAME, AnimalAction.RETURN)) {
+            assertThatThrownBy(() -> gardens.changeAnimal(aliceId, duck.id(), action, gardenId, 2L, 19, 23, "Pip"))
+                    .isInstanceOf(ResourceNotFoundException.class);
+        }
+        assertThat(economy.snapshot(bobId).animals()).isEmpty();
+    }
+
+    @Test
+    void animalPurchaseUsesExchangedCoinsAndCreatesOneOwnedIdentityPerPurchase() throws Exception {
+        var key = UUID.randomUUID();
+        String payload = "{\"itemId\":\"duck\",\"purchaseKey\":\"" + key + "\"}";
+        String path = "/api/economy/purchases";
+        mvc.perform(post(path).contentType("application/json").content(payload)).andExpect(status().isUnauthorized());
+        jdbc.update("INSERT INTO wallets (user_id,xp,coins) VALUES (?,1000,0)", aliceId);
+        economy.exchange(aliceId, 1000, UUID.randomUUID());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(path).header("Authorization", bearer("alice")).contentType("application/json").content(payload))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.quantity").value(1))
+                    .andExpect(jsonPath("$.wallet.coins").value(0))
+                    .andExpect(jsonPath("$.wallet.xp").value(1000))
+                    .andExpect(jsonPath("$.wallet.availableXp").value(0));
+        }
+        assertThatThrownBy(() -> economy.purchase(aliceId, "duck", UUID.randomUUID()))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> economy.purchase(bobId, "duck", key)).isInstanceOf(ConflictException.class);
+        assertThat(economy.snapshot(bobId).inventory()).isEmpty();
+        assertThat(economy.snapshot(aliceId).inventory()).containsExactly(new EconomyService.InventoryEntry("duck", 1));
+        assertThat(jdbc.queryForList("""
+                SELECT t.user_id FROM animal_instances a JOIN wallet_transactions t ON t.id = a.purchase_id
+                WHERE t.item_id = 'duck' AND a.animation_state = 'IDLE' AND a.custom_name IS NULL
+                """, Long.class)).containsExactly(aliceId);
+        assertThatThrownBy(() -> gardens.place(aliceId, "personal-v1", 0, "duck", 17, 23))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void concurrentAnimalPurchasesCannotOverspend() throws Exception {
+        jdbc.update("INSERT INTO wallets (user_id,xp,coins) VALUES (?,0,100)", aliceId);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Boolean> buy = () -> {
+                try {
+                    economy.purchase(aliceId, "duck", UUID.randomUUID());
+                    return true;
+                } catch (ConflictException rejected) {
+                    return false;
+                }
+            };
+            var first = executor.submit(buy);
+            var second = executor.submit(buy);
+            assertThat(java.util.List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(economy.snapshot(aliceId).wallet().coins()).isZero();
+        assertThat(economy.snapshot(aliceId).inventory()).containsExactly(new EconomyService.InventoryEntry("duck", 1));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM animal_instances", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void exchangesOnlyAvailableXpAndRetainsLifetimeRewards() throws Exception {
+        String path = "/api/economy/exchanges";
+        String key = UUID.randomUUID().toString();
+        String payload = "{\"xp\":200,\"exchangeKey\":\"" + key + "\"}";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).contentType("application/json").content(payload)).andExpect(status().isUnauthorized());
+        String alice = bearer("alice");
+        for (String amount : java.util.List.of("-100", "0", "99", "150", "100.5", "1e30", "null")) {
+            mvc.perform(post(path).header("Authorization", alice).contentType("application/json")
+                    .content(payload.replace("\"xp\":200", "\"xp\":" + amount))).andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(path).header("Authorization", alice).contentType("application/json").content(payload))
+                .andExpect(status().isConflict());
+        jdbc.update("INSERT INTO wallets (user_id,xp,coins) VALUES (?,250,3)", aliceId);
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post(path).header("Authorization", alice).contentType("application/json").content(payload))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.wallet.xp").value(250))
+                    .andExpect(jsonPath("$.wallet.availableXp").value(50)).andExpect(jsonPath("$.wallet.coins").value(23))
+                    .andExpect(jsonPath("$.exchange.coinsEarned").value(20));
+        }
+        assertThatThrownBy(() -> economy.exchange(aliceId, 100, UUID.fromString(key)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("different amount");
+        assertThatThrownBy(() -> economy.exchange(aliceId, 100, UUID.randomUUID())).isInstanceOf(ConflictException.class);
+        mvc.perform(get(path).header("Authorization", alice)).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get(path).header("Authorization", bearer("bob"))).andExpect(jsonPath("$.length()").value(0));
+        sessionService.complete(readySession(aliceId), aliceId);
+        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(255, 28, 55));
+    }
+
+    @Test
+    void concurrentExchangesSerializeAndDuplicateRequestsCreditOnlyOnce() throws Exception {
+        jdbc.update("INSERT INTO wallets (user_id,xp,coins) VALUES (?,100,0)", aliceId);
+        UUID key = UUID.randomUUID();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> economy.exchange(aliceId, 100, key));
+            var second = executor.submit(() -> economy.exchange(aliceId, 100, key));
+            assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(second.get(10, TimeUnit.SECONDS));
+            jdbc.update("UPDATE wallets SET xp=200 WHERE user_id=?", aliceId);
+            var third = executor.submit(() -> tryExchange());
+            var fourth = executor.submit(() -> tryExchange());
+            assertThat(third.get(10, TimeUnit.SECONDS)).isNotEqualTo(fourth.get(10, TimeUnit.SECONDS));
+        }
+        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(200, 20, 0));
+        assertThat(economy.history(aliceId, null)).hasSize(2);
+    }
+
+    private boolean tryExchange() {
+        try {
+            economy.exchange(aliceId, 100, UUID.randomUUID());
+            return true;
+        } catch (ConflictException ex) {
+            return false;
+        }
+    }
+
+    @Test
+    void exchangeRollsBackWhenHistoryCannotBeWritten() {
+        jdbc.update("INSERT INTO wallets (user_id,xp,coins) VALUES (?,100,0)", aliceId);
+        jdbc.execute("ALTER TABLE xp_exchanges ADD CONSTRAINT reject_exchange CHECK (coins_earned <> 10)");
+        try {
+            assertThatThrownBy(() -> economy.exchange(aliceId, 100, UUID.randomUUID()))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(100, 0, 100));
+            assertThat(economy.history(aliceId, null)).isEmpty();
+        } finally {
+            jdbc.execute("ALTER TABLE xp_exchanges DROP CONSTRAINT reject_exchange");
+        }
     }
 
     @Test
@@ -372,7 +583,7 @@ class FocusSessionServiceTests {
             var second = executor.submit(this::tryPurchaseDaisy);
             assertThat(first.get(10, TimeUnit.SECONDS)).isNotEqualTo(second.get(10, TimeUnit.SECONDS));
         }
-        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(5, 0));
+        assertThat(economy.snapshot(aliceId).wallet()).isEqualTo(new EconomyService.Wallet(5, 0, 5));
         assertThat(economy.snapshot(aliceId).inventory())
                 .containsExactly(new EconomyService.InventoryEntry("daisy", 1));
     }
@@ -555,7 +766,9 @@ class FocusSessionServiceTests {
     void privateGardenRequiresAnInvitationAndModerationReturnsTheContributorsItem() {
         var garden = shared.create(aliceId, "Study garden", "", Visibility.PRIVATE);
         assertThat(gardens.readShared(aliceId, garden.id()).communityCampus()).isFalse();
-        assertThat(gardens.readShared(aliceId, garden.id()).terrain().get(13).charAt(13)).isEqualTo('B');
+        var lawn = gardens.readShared(aliceId, garden.id());
+        assertThat(lawn.mapKey()).isEqualTo("shared-nature-v1");
+        assertThat(lawn.terrain()).isEqualTo(gardens.read(aliceId, "personal-v1").terrain());
         assertThat(shared.discover(bobId)).noneMatch(entry -> entry.id() == garden.id());
         assertThatThrownBy(() -> shared.joinPublic(garden.id(), bobId)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> gardens.readShared(bobId, garden.id())).isInstanceOf(ResourceNotFoundException.class);
@@ -579,16 +792,16 @@ class FocusSessionServiceTests {
                 .isInstanceOf(GardenPermissionException.class);
 
         jdbc.update("INSERT INTO inventory_items (user_id, item_id, quantity) VALUES (?, 'daisy', 1)", aliceId);
-        var placed = gardens.placeShared(aliceId, garden.id(), 0, "daisy", 23, 4);
+        var placed = gardens.placeShared(aliceId, garden.id(), 0, "daisy", 17, 23);
         var object = placed.objects().getFirst();
         assertThat(gardens.readShared(bobId, garden.id()).objects()).containsExactly(object);
-        assertThatThrownBy(() -> gardens.moveShared(bobId, garden.id(), placed.revision(), object.id(), 23, 5))
+        assertThatThrownBy(() -> gardens.moveShared(bobId, garden.id(), placed.revision(), object.id(), 18, 23))
                 .isInstanceOf(GardenPermissionException.class);
         assertThatThrownBy(() -> gardens.removeShared(bobId, garden.id(), placed.revision(), object.id()))
                 .isInstanceOf(GardenPermissionException.class);
 
         shared.changeRole(garden.id(), aliceId, bobId, Role.ADMIN);
-        var moved = gardens.moveShared(bobId, garden.id(), placed.revision(), object.id(), 23, 5);
+        var moved = gardens.moveShared(bobId, garden.id(), placed.revision(), object.id(), 18, 23);
         assertThatThrownBy(() -> gardens.removeShared(bobId, garden.id(), moved.revision(), object.id()))
                 .isInstanceOf(GardenPermissionException.class);
         assertThat(gardens.removeShared(aliceId, garden.id(), moved.revision(), object.id()).objects()).isEmpty();
@@ -598,6 +811,28 @@ class FocusSessionServiceTests {
         shared.removeMember(garden.id(), aliceId, bobId);
         assertThatThrownBy(() -> gardens.readShared(bobId, garden.id())).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> shared.redeem(bobId, valid.code())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void publicSharedGardenUsesNatureProjectionAndProtectsTheWholeFootprint() {
+        long id = shared.create(aliceId, "Meadow", "", Visibility.PUBLIC).id();
+        shared.joinPublic(id, bobId);
+        var lawn = gardens.readShared(bobId, id);
+        assertThat(lawn.communityCampus()).isFalse();
+        assertThat(lawn.mapKey()).isEqualTo("shared-nature-v1");
+        assertThat(lawn.rows()).isEqualTo(44);
+        assertThat(lawn.terrain()).isEqualTo(gardens.read(aliceId, "personal-v1").terrain());
+        jdbc.update("INSERT INTO inventory_items VALUES (?, 'cherry', 1), (?, 'daisy', 1)", aliceId, bobId);
+        assertThatThrownBy(() -> gardens.placeShared(aliceId, id, 0, "cherry", 22, 22))
+                .isInstanceOf(ConflictException.class);
+        var placed = gardens.placeShared(aliceId, id, 0, "cherry", 17, 23);
+        assertThat(placed.objects().getFirst().gridRow()).isEqualTo(17);
+        assertThat(placed.objects().getFirst().gridCol()).isEqualTo(23);
+        assertThat(jdbc.queryForList("SELECT DISTINCT grid_row FROM garden_occupied_tiles WHERE garden_id=?", Integer.class, id))
+                .containsExactlyInAnyOrder(4, 5);
+        assertThatThrownBy(() -> gardens.placeShared(bobId, id, placed.revision(), "daisy", 18, 24))
+                .isInstanceOf(ConflictException.class);
+        assertThat(gardens.readShared(bobId, id).objects()).isEqualTo(placed.objects());
     }
 
     @Test

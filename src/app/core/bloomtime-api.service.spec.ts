@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BloomtimeApiService } from './bloomtime-api.service';
 import { BloomtimeDataService } from './bloomtime-data.service';
 import { GardenStore } from './garden.store';
+import { EconomyStore } from './economy.store';
 
 describe('BloomTime browser API', () => {
   const user = { id: 1, displayName: 'Alice', email: 'alice@example.test', createdAt: '2026-12-26T10:00:00Z' };
@@ -93,6 +94,35 @@ describe('BloomTime browser API', () => {
     finish(new Response(null, { status: 401 }));
     await expect(request).rejects.toMatchObject({ status: 401 });
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('reuses an uncertain exchange key and applies the returned wallet only once', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(session))
+      .mockResolvedValueOnce(Response.json([]));
+    vi.stubGlobal('fetch', fetch);
+    const auth = TestBed.inject(GardenStore);
+    await vi.waitFor(() => expect(auth.restoringSession()).toBe(false));
+    const store = TestBed.inject(EconomyStore);
+    TestBed.tick();
+    const snapshot = { wallet: { xp: 100, availableXp: 100, coins: 0 }, exchangeRate: { xp: 100, coins: 10 },
+      catalog: [], inventory: [] };
+    store.snapshot.set(snapshot);
+    fetch.mockRejectedValueOnce(new Error('Offline'));
+    await store.exchange(100);
+    expect(store.retryXp()).toBe(100);
+    const [path, request] = fetch.mock.calls[2];
+    expect(path).toBe('/api/economy/exchanges');
+    expect(request.headers.get('Authorization')).toBe('Bearer mock-access');
+    expect(request.method).toBe('POST');
+    const wallet = { xp: 100, availableXp: 0, coins: 10 };
+    store.snapshot.set({ ...snapshot, wallet });
+    fetch.mockResolvedValueOnce(Response.json({ wallet, exchange: { id: 1, xpSpent: 100, coinsEarned: 10 } }));
+    await store.exchange(100);
+    expect(fetch.mock.calls[3][1].body).toBe(request.body);
+    expect(store.retryXp()).toBeNull();
+    expect(store.snapshot()?.wallet).toEqual(wallet);
+    expect(store.history()).toHaveLength(1);
   });
 
   it('keeps personal visits and shared mutations distinct even for the same ID', async () => {

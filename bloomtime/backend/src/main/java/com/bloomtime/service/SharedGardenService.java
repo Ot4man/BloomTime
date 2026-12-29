@@ -39,8 +39,8 @@ public class SharedGardenService {
         var key = new GeneratedKeyHolder();
         jdbc.sql("""
                 INSERT INTO gardens (owner_id, map_key, name, description, visibility)
-                VALUES (?, 'youcode-v1', ?, ?, ?)
-                """).params(userId, name.strip(), description.strip(), visibility.name()).update(key, "id");
+                VALUES (?, ?, ?, ?, ?)
+                """).params(userId, PersonalGardenService.SHARED_NATURE, name.strip(), description.strip(), visibility.name()).update(key, "id");
         long id = key.getKey().longValue();
         addMember(id, userId, Role.OWNER);
         return summary(id, userId);

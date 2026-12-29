@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { routes } from './app.routes';
 import { BloomtimeApiError, BloomtimeApiService } from './core/bloomtime-api.service';
 import type { GardenObject, GardenSnapshot } from './core/bloomtime-data.service';
-import { gridToScreen, PERSONAL_ISO_BASIS, CAMPUS_ISO_BASIS } from './core/isometric-world';
+import { gridToScreen, PERSONAL_ISO_BASIS, YOUCODE_ISO_BASIS } from './core/isometric-world';
 import { GardenStore } from './core/garden.store';
 import { vi } from 'vitest';
 
@@ -20,6 +20,12 @@ describe('App', () => {
     terrain: Array(44).fill('G'.repeat(44)), name: 'Alice', role: 'OWNER',
     canEdit: true, communityCampus: false,
   };
+  const community: GardenSnapshot = {
+    ...personal, id: 3, mapKey: 'youcode-v1', rows: 80, cols: 80, communityCampus: true,
+    role: 'MEMBER', terrain: Array(80).fill('G'.repeat(80)),
+    objects: [{ ...daisy, gridRow: 43, gridCol: 24 }],
+  };
+  const decode = vi.fn(async (): Promise<void> => undefined);
 
   async function render(url: string) {
     const fixture = TestBed.createComponent(App);
@@ -38,11 +44,11 @@ describe('App', () => {
     fixture.detectChanges();
   }
 
-  function clickTile(fixture: ComponentFixture<App>, row: number, col: number, shared = false) {
+  function clickTile(fixture: ComponentFixture<App>, row: number, col: number, community = false) {
     const viewport: HTMLElement = fixture.nativeElement.querySelector('app-iso-garden-world .touch-none');
     const stage = viewport.firstElementChild as HTMLElement;
     const [x, y, scale] = stage.style.transform.match(/-?[\d.]+/g)!.map(Number);
-    const center = gridToScreen(row, col, shared ? CAMPUS_ISO_BASIS : PERSONAL_ISO_BASIS);
+    const center = gridToScreen(row, col, community ? YOUCODE_ISO_BASIS : PERSONAL_ISO_BASIS);
     viewport.dispatchEvent(new MouseEvent('pointerup', {
       clientX: x + center.x * scale, clientY: y + center.y * scale, bubbles: true,
     }));
@@ -58,6 +64,11 @@ describe('App', () => {
   }
 
   beforeEach(async () => {
+    decode.mockClear();
+    vi.stubGlobal('Image', class {
+      src = '';
+      decode = decode;
+    });
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -74,17 +85,96 @@ describe('App', () => {
               elapsedSeconds: 600, startedAt: null, completedAt: null,
               createdAt: '2026-12-26T10:00:00Z',
             }] : path === '/economy' ? { wallet: { xp: 0, coins: 0 }, inventory: [{ itemId: 'daisy', quantity: 1 }], catalog: [] }
-              : path === '/gardens/personal' ? personal : [],
+              : path === '/gardens/personal' ? personal : path === '/gardens/3' ? community : [],
           },
         },
       ],
     }).compileComponents();
   });
 
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  it('buys an animal and displays its sprite and quantity in inventory without reloading the wallet', async () => {
+    const api = TestBed.inject(BloomtimeApiService);
+    const get = vi.spyOn(api, 'get');
+    const post = vi.spyOn(api, 'post');
+    const snapshot = {
+      wallet: { xp: 1000, availableXp: 0, coins: 100 },
+      exchangeRate: { xp: 100, coins: 10 },
+      catalog: [{ id: 'duck', assetId: 'duck', name: 'Duck', category: 'ANIMAL', coinPrice: 100, unlockXp: 0 }],
+      inventory: [],
+    };
+    get.mockResolvedValueOnce([]).mockResolvedValueOnce(snapshot);
+    const fixture = await render('/marketplace');
+    const root: HTMLElement = fixture.nativeElement;
+    clickButton(fixture, 'Animals');
+    expect(root.querySelector('app-animal-sprite[aria-label="Duck"] svg')).toBeTruthy();
+    const wallet = { ...snapshot.wallet, coins: 0 };
+    post.mockResolvedValueOnce({ itemId: 'duck', quantity: 1, wallet });
+    clickButton(fixture, 'Buy for 100 Bloom Coins');
+    await settle(fixture);
+    expect(post).toHaveBeenCalledWith('/economy/purchases', { itemId: 'duck', purchaseKey: expect.any(String) });
+    expect(root.textContent).toContain('0 Bloom Coins');
+    expect(root.textContent).toContain('1 owned');
+    expect(get.mock.calls.filter(([path]) => path === '/economy')).toHaveLength(1);
+    get.mockResolvedValue({ ...snapshot, wallet, inventory: [{ itemId: 'duck', quantity: 1 }], animals: [duck] });
+    await TestBed.inject(Router).navigateByUrl('/inventory');
+    await settle(fixture);
+    expect(root.querySelector('app-animal-sprite[aria-label="Duck"] svg')).toBeTruthy();
+    expect(root.textContent).toContain('1 owned');
+    expect(root.textContent).not.toContain('Place in my garden');
+    const name = root.querySelector<HTMLInputElement>('[aria-label="Name for Duck #19"]')!;
+    name.value = 'Fern';
+    vi.mocked(api.patch).mockResolvedValueOnce(undefined);
+    name.form!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle(fixture);
+    expect(api.patch).toHaveBeenCalledWith('/animals/19/name', { customName: 'Fern' });
+    expect(root.textContent).toContain('Place Fern');
+  });
+
+  it('previews and confirms XP exchange, then updates the wallet and history without a balance reload', async () => {
+    const api = TestBed.inject(BloomtimeApiService);
+    const get = vi.spyOn(api, 'get');
+    const post = vi.spyOn(api, 'post');
+    const snapshot = { wallet: { xp: 250, coins: 5, availableXp: 200 }, exchangeRate: { xp: 100, coins: 10 },
+      catalog: [], inventory: [] };
+    get.mockResolvedValueOnce([]).mockResolvedValueOnce(snapshot);
+    const fixture = await render('/marketplace');
+    const root: HTMLElement = fixture.nativeElement;
+    const dialog = root.querySelector<HTMLDialogElement>('#exchange-title')!.closest('dialog')!;
+    dialog.showModal = () => { dialog.open = true; };
+    get.mockResolvedValueOnce([]);
+    clickButton(fixture, 'Exchange XP');
+    await settle(fixture);
+    expect(get).toHaveBeenCalledWith('/economy/exchanges');
+    const input = root.querySelector<HTMLInputElement>('#exchange-xp')!;
+    const confirm = dialog.querySelector<HTMLButtonElement>('.storybook-btn-primary')!;
+    input.value = '150';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(confirm.disabled).toBe(true);
+    input.value = '200';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('200 XP → 20 Bloom Coins');
+    post.mockResolvedValueOnce({ wallet: { xp: 250, coins: 25, availableXp: 0 },
+      exchange: { id: 1, xpSpent: 200, coinsEarned: 20, createdAt: '2026-12-26T10:00:00Z' } });
+    confirm.click();
+    confirm.click();
+    await settle(fixture);
+    expect(post).toHaveBeenCalledWith('/economy/exchanges', { xp: 200, exchangeKey: expect.any(String) });
+    expect(post.mock.calls.filter(([path]) => path === '/economy/exchanges')).toHaveLength(1);
+    expect(get.mock.calls.filter(([path]) => path === '/economy')).toHaveLength(1);
+    expect(root.textContent).toContain('250 lifetime XP');
+    expect(root.textContent).toContain('0 available XP');
+    expect(root.textContent).toContain('25 Bloom Coins');
+    expect(dialog.textContent).toContain('200 XP → 20 coins');
   });
 
   it('displays one shared countdown across focus, personal and community gardens, and history', async () => {
@@ -109,8 +199,7 @@ describe('App', () => {
     const originalGet = api.get.bind(api);
     let finishVisit!: (value: unknown) => void;
     const delayed = new Promise(resolve => { finishVisit = resolve; });
-    const garden = { id: 1, name: 'My garden', mapKey: 'personal-v1', role: 'OWNER',
-      objects: [], canEdit: true, rows: 44, cols: 44 };
+    const garden = { ...personal, id: 1, name: 'My garden' };
     const get = vi.spyOn(api, 'get').mockImplementation(async path => {
       if (path === '/gardens/personal') return garden;
       if (path === '/gardens/personal/2') return delayed;
@@ -120,8 +209,7 @@ describe('App', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     await router.navigateByUrl('/garden');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle(fixture);
     expect(get).toHaveBeenCalledWith('/gardens/personal');
     expect(fixture.nativeElement.querySelector('[title="Plant flowers"]')).toBeTruthy();
     await router.navigateByUrl('/garden?visit=2');
@@ -130,8 +218,7 @@ describe('App', () => {
     await router.navigateByUrl('/garden?visit=3&item=daisy');
     fixture.detectChanges();
     finishVisit({ ...garden, id: 2, name: 'Old garden' });
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle(fixture);
     expect(fixture.nativeElement.textContent).toContain('Visitor garden');
     expect(fixture.nativeElement.textContent).not.toContain('Old garden');
     expect(fixture.nativeElement.querySelector('[title="Plant flowers"]')).toBeNull();
@@ -152,6 +239,59 @@ describe('App', () => {
     await settle(fixture);
     expect(fixture.nativeElement.textContent).toContain('Invalid garden link.');
     expect(fixture.nativeElement.querySelector('[title="Plant flowers"]')).toBeNull();
+  });
+
+  const duck = {
+    id: 19, ownerId: 1, ownerName: 'Alice', itemId: 'duck', name: 'Duck', customName: 'Pip',
+    gardenId: null, gridRow: null, gridCol: null, roamingRadius: 2, anchorX: .5, anchorY: .9,
+  };
+
+  it('previews an owned animal before placement and uses the current garden revision for changes', async () => {
+    const api = TestBed.inject(BloomtimeApiService);
+    const get = vi.spyOn(api, 'get');
+    const post = vi.spyOn(api, 'post');
+    const available = { wallet: { xp: 0, coins: 0 }, inventory: [{ itemId: 'duck', quantity: 1 }], catalog: [], animals: [duck] };
+    get.mockResolvedValueOnce([]).mockResolvedValueOnce({ ...personal, objects: [daisy] }).mockResolvedValueOnce(available);
+    const fixture = await render('/garden?animal=19');
+    const root: HTMLElement = fixture.nativeElement;
+    clickTile(fixture, 17, 23);
+    expect(root.querySelector('[aria-label="Placement preview"]')).toBeNull();
+    clickTile(fixture, 18, 23);
+    expect(root.querySelector('[aria-label="Placement preview"]')).toBeTruthy();
+    expect(post).not.toHaveBeenCalledWith('/animals/19/placement', expect.anything());
+    const placed = { ...duck, gardenId: 2, gridRow: 18, gridCol: 23 };
+    post.mockResolvedValueOnce({ ...personal, revision: 4, animals: [placed] });
+    clickButton(fixture, 'Confirm placement');
+    await settle(fixture);
+    expect(post).toHaveBeenCalledWith('/animals/19/placement', { gardenId: 2, revision: 3, row: 18, col: 23 });
+    expect(root.querySelector('app-iso-animals svg')).toBeTruthy();
+    clickTile(fixture, 18, 23);
+    clickButton(fixture, 'Move');
+    clickTile(fixture, 19, 23);
+    vi.mocked(api.patch).mockResolvedValueOnce({ ...personal, revision: 5, animals: [{ ...placed, gridRow: 19 }] });
+    clickButton(fixture, 'Confirm move');
+    await settle(fixture);
+    expect(api.patch).toHaveBeenCalledWith('/animals/19/placement', { gardenId: 2, revision: 4, row: 19, col: 23 });
+    clickTile(fixture, 19, 23);
+    vi.mocked(api.delete).mockResolvedValueOnce({ ...personal, revision: 6 });
+    clickButton(fixture, 'Return to inventory');
+    await settle(fixture);
+    expect(api.delete).toHaveBeenCalledWith('/animals/19/placement?gardenId=2&revision=5');
+    expect(root.querySelector('app-iso-animals')).toBeNull();
+  });
+
+  it('shows a shared animal to a visitor without permission to edit it', async () => {
+    const api = TestBed.inject(BloomtimeApiService);
+    vi.spyOn(api, 'get').mockResolvedValueOnce([]).mockResolvedValueOnce({
+      ...community, role: null, canEdit: false, animals: [{ ...duck, ownerId: 2, gardenId: 3, gridRow: 43, gridCol: 25 }],
+    });
+    const fixture = await render('/garden?shared=3');
+    clickTile(fixture, 43, 25, true);
+    const panel: HTMLElement = fixture.nativeElement.querySelector('section[aria-label="Animals"]');
+    expect(panel.textContent).toContain('Owned by Alice');
+    expect(panel.querySelector('form')).toBeNull();
+    expect(panel.textContent).not.toContain('Return to inventory');
+    expect(panel.textContent).not.toContain('Move');
   });
 
   it('inspects a visitor object without inventory or mutation controls', async () => {
@@ -211,20 +351,65 @@ describe('App', () => {
     const api = TestBed.inject(BloomtimeApiService);
     const get = vi.spyOn(api, 'get');
     get.mockResolvedValueOnce([]).mockResolvedValueOnce({
-      ...personal, id: 8, mapKey: 'youcode-v1', rows: 28, cols: 28, role,
-      terrain: Array(28).fill('G'.repeat(28)),
+      ...personal, id: 8, mapKey: 'shared-nature-v1', role,
       objects: [daisy, { ...daisy, id: 18, contributorId: 2, contributorName: 'Bob', gridRow: 18 }],
     });
     const fixture = await render('/garden?shared=8');
     expect(get).toHaveBeenCalledWith('/gardens/8');
-    clickTile(fixture, 18, 23, true);
+    expect(fixture.nativeElement.querySelector('.touch-none img')?.getAttribute('src')).toBe('/assets/gardens/personal-cottage.png');
+    clickTile(fixture, 18, 23);
     const actions = () => fixture.nativeElement.querySelector('[role="dialog"]')?.textContent;
     expect(actions()).toContain('Planted by Bob');
     expect(actions()).not.toContain('inventory_2');
     expect(actions()?.includes('open_with')).toBe(role !== 'MEMBER');
-    clickTile(fixture, 17, 23, true);
+    clickTile(fixture, 17, 23);
     expect(actions()).toContain('inventory_2');
     expect(actions()).toContain('open_with');
+  });
+
+  it('waits for the official lawn image and ignores a stale decode after navigation', async () => {
+    let finish!: () => void;
+    decode.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    const fixture = await render('/garden?shared=3');
+    const image = () => fixture.nativeElement.querySelector('.touch-none img')?.getAttribute('src');
+    expect(image()).toBeUndefined();
+    expect(fixture.nativeElement.textContent).toContain('Growing your garden');
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/garden');
+    await settle(fixture);
+    expect(image()).toBe('/assets/gardens/personal-cottage.png');
+    finish();
+    await settle(fixture);
+    expect(image()).toBe('/assets/gardens/personal-cottage.png');
+    await router.navigateByUrl('/garden?shared=3');
+    await settle(fixture);
+    expect(image()).toBe('/assets/gardens/youcode-lawn.png');
+    expect(decode).toHaveBeenCalledTimes(2);
+    clickTile(fixture, 43, 24, true);
+    expect(fixture.nativeElement.textContent).toContain('Planted by Alice');
+  });
+
+  it('retries a failed image without displaying an incorrect background', async () => {
+    decode.mockRejectedValueOnce(new Error('offline'));
+    const fixture = await render('/garden?shared=3');
+    expect(fixture.nativeElement.querySelector('.touch-none img')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('background could not load');
+    clickButton(fixture, 'Retry');
+    await settle(fixture);
+    expect(fixture.nativeElement.querySelector('.touch-none img')?.getAttribute('src')).toBe('/assets/gardens/youcode-lawn.png');
+  });
+
+  it('does not show a fallback campus while waiting for a shared snapshot', async () => {
+    let finish!: (value: GardenSnapshot) => void;
+    const pending = new Promise<unknown>(resolve => { finish = resolve; });
+    const get = vi.spyOn(TestBed.inject(BloomtimeApiService), 'get');
+    get.mockResolvedValueOnce([]).mockResolvedValueOnce(pending);
+    const fixture = await render('/garden?shared=3');
+    expect(fixture.nativeElement.querySelector('.touch-none img')).toBeNull();
+    expect(decode).not.toHaveBeenCalled();
+    finish(community);
+    await settle(fixture);
+    expect(fixture.nativeElement.querySelector('.touch-none img')?.getAttribute('src')).toBe('/assets/gardens/youcode-lawn.png');
   });
 
   it('loads six discovery previews at a time and reuses them when paging back', async () => {

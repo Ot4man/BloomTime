@@ -139,6 +139,8 @@ interface GardenPreview {
                   <a [routerLink]="['/garden']" [queryParams]="{ shared: garden.id }"
                     class="mt-4 inline-block text-sm underline">Open garden</a>
                 } @else {
+                  <a [routerLink]="['/garden']" [queryParams]="{ shared: garden.id }"
+                    class="mr-4 mt-4 inline-block text-sm underline">Visit garden</a>
                   <button type="button" (click)="join(garden)" [disabled]="busy() || garden.visibility !== 'PUBLIC'"
                     class="storybook-btn-primary mt-4 rounded-full px-5 py-2 text-sm disabled:opacity-50">
                     Join garden

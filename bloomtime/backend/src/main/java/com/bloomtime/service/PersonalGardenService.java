@@ -22,19 +22,19 @@ import java.util.Objects;
 @Service
 public class PersonalGardenService {
     private static final String LAWN = "personal-v1";
+    public static final String SHARED_NATURE = "shared-nature-v1";
     private static final String CAMPUS = "youcode-v1";
     // The original 40x40 campus sits inside a 20-tile border on each side.
     private static final int COMMUNITY_BORDER = 20;
     private static final int COMMUNITY_SIZE = 80;
-    private static final int PERSONAL_BORDER = 13;
-    private static final int PERSONAL_SIZE = 44;
+    public static final int PERSONAL_BORDER = 13;
+    public static final int PERSONAL_SIZE = 44;
     private static final String PERSONAL_QUERY = """
             SELECT g.id, g.map_key, g.revision, u.display_name AS name, g.owner_id
             FROM gardens g JOIN users u ON u.id = g.owner_id
             WHERE g.visibility = 'PERSONAL' AND g.personal_slot = ? AND g.map_key = ?
               AND g.garden_status = 'ACTIVE' AND u.account_status = 'ACTIVE'
             """;
-    private final List<String> campusTerrain;
     private final List<String> communityTerrain;
     private final List<String> personalTerrain;
 
@@ -49,9 +49,12 @@ public class PersonalGardenService {
         this.jdbc = jdbc;
         this.users = users;
         this.shared = shared;
-        campusTerrain = loadTerrain("youcode-v1", 28);
         communityTerrain = loadTerrain("youcode-lawn", COMMUNITY_SIZE);
-        personalTerrain = loadTerrain("personal-cottage", PERSONAL_SIZE);
+        personalTerrain = natureTerrain();
+    }
+
+    public static List<String> natureTerrain() {
+        return loadTerrain("personal-cottage", PERSONAL_SIZE);
     }
 
     private static List<String> loadTerrain(String layout, int size) {
@@ -104,9 +107,16 @@ public class PersonalGardenService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public GardenSnapshot readShared(long userId, long gardenId) {
-        var role = shared.requireMember(gardenId, userId);
-        return snapshot(sharedGarden(gardenId), role);
+        var access = jdbc.sql("""
+                SELECT m.role FROM gardens g LEFT JOIN garden_members m ON m.garden_id = g.id AND m.user_id = ?
+                WHERE g.id = ? AND g.garden_status = 'ACTIVE' AND g.visibility <> 'PERSONAL'
+                  AND (g.visibility = 'PUBLIC' OR m.user_id IS NOT NULL)
+                """).params(userId, gardenId).query(GardenAccess.class).optional()
+                .orElseThrow(() -> new ResourceNotFoundException("Shared garden not found."));
+        return snapshot(sharedGarden(gardenId), access.role());
     }
+
+    private record GardenAccess(Role role) {}
 
     @Transactional
     public GardenSnapshot placeShared(long userId, long gardenId, long revision, String itemId, int row, int col) {
@@ -131,19 +141,71 @@ public class PersonalGardenService {
         return remove(requireRevision(sharedGarden(gardenId), revision), role, userId, objectId);
     }
 
+    public enum AnimalAction { PLACE, MOVE, RETURN, RENAME }
+
+    @Transactional
+    public GardenSnapshot changeAnimal(long userId, long animalId, AnimalAction action, Long gardenId,
+                                       Long revision, Integer row, Integer col, String customName) {
+        lockUser(userId);
+        var animal = economy.ownedAnimal(userId, animalId);
+        if (action == AnimalAction.PLACE ? animal.gardenId() != null : !Objects.equals(gardenId, animal.gardenId())) {
+            throw new ConflictException("This animal's placement has changed. Refresh and try again.");
+        }
+        if (action == AnimalAction.RENAME && gardenId == null) {
+            renameAnimal(animalId, customName);
+            return null;
+        }
+        if (gardenId == null || revision == null) throw new ConflictException("Choose a garden first.");
+
+        var personal = jdbc.sql(PERSONAL_QUERY + " AND g.owner_id = ? AND g.id = ?")
+                .params(LAWN, LAWN, userId, gardenId).query(Garden.class).optional();
+        Garden garden;
+        Role role;
+        if (personal.isPresent()) {
+            garden = personal.get();
+            role = Role.OWNER;
+        } else {
+            shared.lockSharedGarden(gardenId);
+            role = shared.requireMember(gardenId, userId);
+            garden = sharedGarden(gardenId);
+        }
+        requireRevision(garden, revision);
+        switch (action) {
+            case RENAME -> renameAnimal(animalId, customName);
+            case RETURN -> {
+                jdbc.sql("""
+                        UPDATE animal_instances SET garden_id = NULL, grid_row = NULL, grid_col = NULL
+                        WHERE purchase_id = ?
+                        """).param(animalId).update();
+                economy.addInventoryItem(userId, animal.itemId());
+            }
+            case PLACE, MOVE -> {
+                validatePlacement(garden, row, col, 1, null, animalId);
+                if (action == AnimalAction.PLACE) consumeItem(userId, animal.itemId());
+                jdbc.sql("""
+                        UPDATE animal_instances SET garden_id = ?, grid_row = ?, grid_col = ?
+                        WHERE purchase_id = ?
+                        """).params(gardenId, row, col, animalId).update();
+            }
+        }
+        return advance(garden, role);
+    }
+
+    private void renameAnimal(long animalId, String name) {
+        String trimmed = name.strip();
+        if (trimmed.isEmpty() || trimmed.length() > 40 || trimmed.chars().anyMatch(Character::isISOControl)) {
+            throw new ConflictException("Use a name with 1–40 printable characters.");
+        }
+        jdbc.sql("UPDATE animal_instances SET custom_name = ? WHERE purchase_id = ?")
+                .params(trimmed, animalId).update();
+    }
+
     private GardenSnapshot place(Garden garden, Role role, long userId, String itemId, int row, int col) {
-        int footprint = jdbc.sql("SELECT footprint FROM marketplace_items WHERE id = ?")
+        int footprint = jdbc.sql("SELECT footprint FROM marketplace_items WHERE id = ? AND category <> 'ANIMAL'")
                 .param(itemId).query(Integer.class).optional()
                 .orElseThrow(() -> new ResourceNotFoundException("Garden item not found."));
-        validatePlacement(garden, row, col, footprint, null);
-
-        int consumed = jdbc.sql("""
-                UPDATE inventory_items SET quantity = quantity - 1
-                WHERE user_id = ? AND item_id = ? AND quantity > 0
-                """).params(userId, itemId).update();
-        if (consumed == 0) {
-            throw new ConflictException("You do not own an available copy of this item.");
-        }
+        validatePlacement(garden, row, col, footprint, null, null);
+        consumeItem(userId, itemId);
 
         var key = new GeneratedKeyHolder();
         jdbc.sql("""
@@ -167,7 +229,7 @@ public class PersonalGardenService {
             throw new GardenPermissionException("Only the person who planted this item can move it.");
         }
         requireObjectPermission(role, userId, item);
-        validatePlacement(garden, row, col, item.footprint(), objectId);
+        validatePlacement(garden, row, col, item.footprint(), objectId, null);
 
         jdbc.sql("DELETE FROM garden_occupied_tiles WHERE garden_id = ? AND object_id = ?")
                 .params(garden.id(), objectId).update();
@@ -239,7 +301,15 @@ public class PersonalGardenService {
                 .orElseThrow(() -> new ResourceNotFoundException("Garden object not found."));
     }
 
-    private void validatePlacement(Garden garden, int row, int col, int size, Long movingId) {
+    private void consumeItem(long userId, String itemId) {
+        int consumed = jdbc.sql("""
+                UPDATE inventory_items SET quantity = quantity - 1
+                WHERE user_id = ? AND item_id = ? AND quantity > 0
+                """).params(userId, itemId).update();
+        if (consumed == 0) throw new ConflictException("You do not own an available copy of this item.");
+    }
+
+    private void validatePlacement(Garden garden, int row, int col, int size, Long movingId, Long movingAnimalId) {
         var terrain = terrainFor(garden);
         int gridSize = terrain.size();
         if (row < 0 || col < 0 || row > gridSize - size || col > gridSize - size) {
@@ -257,7 +327,12 @@ public class PersonalGardenService {
                 WHERE garden_id = ? AND grid_row IN (?, ?) AND grid_col IN (?, ?)
                 """).params(garden.id(), garden.storedIndex(row), garden.storedIndex(row + size - 1),
                 garden.storedIndex(col), garden.storedIndex(col + size - 1)).query(Long.class).list();
-        if (occupants.stream().anyMatch(id -> !id.equals(movingId))) {
+        var animals = jdbc.sql("""
+                SELECT purchase_id FROM animal_instances
+                WHERE garden_id = ? AND grid_row BETWEEN ? AND ? AND grid_col BETWEEN ? AND ?
+                """).params(garden.id(), row, row + size - 1, col, col + size - 1).query(Long.class).list();
+        if (occupants.stream().anyMatch(id -> !id.equals(movingId))
+                || animals.stream().anyMatch(id -> !id.equals(movingAnimalId))) {
             throw new ConflictException("One or more tiles are occupied.");
         }
     }
@@ -297,12 +372,13 @@ public class PersonalGardenService {
         var terrain = terrainFor(garden);
         int size = terrain.size();
         return new GardenSnapshot(garden.id(), garden.mapKey(), size, size, garden.revision(), objects,
-                terrain, garden.name(), role, role != null, garden.communityCampus());
+                terrain, garden.name(), role, role != null, garden.communityCampus(), economy.gardenAnimals(garden.id()));
     }
 
     private List<String> terrainFor(Garden garden) {
         if (garden.communityCampus()) return communityTerrain;
-        return CAMPUS.equals(garden.mapKey()) ? campusTerrain : personalTerrain;
+        if (LAWN.equals(garden.mapKey()) || SHARED_NATURE.equals(garden.mapKey())) return personalTerrain;
+        throw new IllegalStateException("Unsupported garden layout: " + garden.mapKey());
     }
 
     public record PersonalSummary(long id, String ownerName) {}
@@ -310,12 +386,12 @@ public class PersonalGardenService {
     public record Garden(long id, String mapKey, long revision, String name, Long ownerId) {
         int border() {
             if (communityCampus()) return COMMUNITY_BORDER;
-            return LAWN.equals(mapKey) ? PERSONAL_BORDER : 0;
+            return PERSONAL_BORDER;
         }
 
         int size() {
             if (communityCampus()) return COMMUNITY_SIZE;
-            return LAWN.equals(mapKey) ? PERSONAL_SIZE : 28;
+            return PERSONAL_SIZE;
         }
 
         // Wrap the new leading border into unused storage indices so existing
@@ -341,6 +417,6 @@ public class PersonalGardenService {
 
     public record GardenSnapshot(long id, String mapKey, int rows, int cols, long revision,
             List<PlacedObject> objects, List<String> terrain, String name, Role role, boolean canEdit,
-            boolean communityCampus) {
+            boolean communityCampus, List<EconomyService.Animal> animals) {
     }
 }

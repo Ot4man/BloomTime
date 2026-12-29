@@ -1,4 +1,3 @@
-export const CLEAN_CAMPUS_IMAGE_PATH = '/assets/campus/youcode-campus-storybook-empty.jpg';
 export const PERSONAL_GARDEN_IMAGE_PATH = '/assets/gardens/personal-cottage.png';
 export const YOUCODE_GARDEN_IMAGE_PATH = '/assets/gardens/youcode-lawn.png';
 export const WORLD_WIDTH = 1376;
@@ -152,6 +151,7 @@ export interface IsoTile {
   occupied: boolean;
   canPlant: boolean;
   plantedObjectId: string | null;
+  animalId?: number;
 }
 
 export interface PlantedObject {
@@ -679,7 +679,7 @@ export function checkFootprintPlacement(
     if (tile.terrain !== 'GRASS') {
       return { valid: false, reason: 'Reserved campus area', footprintTiles };
     }
-    if (tile.occupied && tile.plantedObjectId !== ignoreObjectId) {
+    if (tile.animalId !== undefined || (tile.occupied && tile.plantedObjectId !== ignoreObjectId)) {
       return { valid: false, reason: 'Tile already occupied', footprintTiles };
     }
   }

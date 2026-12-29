@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { IsoPlantSvg } from '../components/iso/iso-plant-svg';
+import { AnimalSprite } from '../components/iso/animal-sprite';
 import { EconomyStore, type MarketplaceCategory } from '../core/economy.store';
 import type { MarketplaceItem } from '../core/bloomtime-data.service';
 import { GardenStore } from '../core/garden.store';
@@ -14,11 +16,12 @@ const CATEGORIES: { id: MarketplaceCategory; label: string }[] = [
   { id: 'FLOWER', label: 'Flowers' },
   { id: 'TREE', label: 'Trees' },
   { id: 'DECORATION', label: 'Decorations' },
+  { id: 'ANIMAL', label: 'Animals' },
 ];
 
 @Component({
   selector: 'app-marketplace-page',
-  imports: [RouterLink, MatIconModule, IsoPlantSvg],
+  imports: [RouterLink, MatIconModule, IsoPlantSvg, AnimalSprite, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-6xl px-6 py-10 text-[#35452E]">
@@ -35,10 +38,65 @@ const CATEGORIES: { id: MarketplaceCategory; label: string }[] = [
           </a>
         </div>
         @if (economy.snapshot(); as snapshot) {
-          <div class="storybook-panel flex gap-5 rounded-xl px-4 py-3 font-medium">
-            <span>{{ snapshot.wallet.xp }} XP</span>
-            <span>{{ snapshot.wallet.coins }} Bloom Coins</span>
+          <div class="storybook-panel flex flex-wrap items-center gap-4 rounded-2xl px-5 py-3 font-medium">
+            <span>{{ snapshot.wallet.xp }} lifetime XP</span>
+            @if (snapshot.exchangeRate; as rate) {
+              <span>{{ snapshot.wallet.availableXp }} available XP</span>
+              <span>{{ snapshot.wallet.coins }} Bloom Coins</span>
+              <button type="button" class="storybook-btn-primary rounded-full px-4 py-2 text-sm"
+                (click)="openExchange(exchangeDialog, rate.xp)">Exchange XP</button>
+            } @else {
+              <span>{{ snapshot.wallet.coins }} Bloom Coins</span>
+            }
           </div>
+          <dialog #exchangeDialog aria-labelledby="exchange-title"
+            class="m-auto max-h-[90dvh] w-[min(92vw,28rem)] overflow-y-auto rounded-3xl bg-[#FFF9EB] p-6 text-[#35452E] backdrop:bg-black/40">
+            @if (snapshot.exchangeRate; as rate) {
+              <div class="flex items-center justify-between">
+                <h2 id="exchange-title" class="font-display text-2xl font-semibold">Exchange XP</h2>
+                <button type="button" aria-label="Close exchange" (click)="exchangeDialog.close()"><mat-icon>close</mat-icon></button>
+              </div>
+              <p class="mt-3 text-sm">{{ snapshot.wallet.availableXp }} available XP · {{ snapshot.wallet.coins }} Bloom Coins</p>
+              <p class="mt-1 text-sm">Every {{ rate.xp }} XP earns {{ rate.coins }} coins. Your lifetime XP and level stay the same.</p>
+              <label class="mt-5 block text-sm font-medium" for="exchange-xp">XP to exchange</label>
+              <input id="exchange-xp" type="number" class="mt-1 w-full rounded-xl border border-[#718F43] bg-white px-4 py-2"
+                [min]="rate.xp" [step]="rate.xp" [max]="snapshot.wallet.availableXp" [value]="amount()"
+                [disabled]="economy.exchanging() || economy.retryXp() !== null"
+                (input)="amount.set($any($event.target).valueAsNumber)" />
+              @if (validAmount()) {
+                <p class="my-3 rounded-xl bg-[#E6EED3] p-3 text-center font-semibold">
+                  {{ amount() }} XP → {{ amount() / rate.xp * rate.coins }} Bloom Coins
+                </p>
+              } @else {
+                <p class="my-3 text-sm">{{ snapshot.wallet.availableXp < rate.xp
+                  ? 'Earn more XP to reach the minimum exchange.'
+                  : 'Choose a multiple of ' + rate.xp + ' within your available balance.' }}</p>
+              }
+              @if (economy.exchangeError()) { <p role="alert" class="mb-3 text-[#7B2E43]">{{ economy.exchangeError() }}</p> }
+              @if (economy.exchangeNotice()) { <p role="status" class="mb-3">{{ economy.exchangeNotice() }}</p> }
+              <button type="button" class="storybook-btn-primary w-full rounded-full px-4 py-3 disabled:opacity-50"
+                [disabled]="!validAmount() || economy.loading() || economy.exchanging() || economy.pendingItemId() !== null"
+                (click)="economy.exchange(amount())">
+                {{ economy.exchanging() ? 'Exchanging…' : economy.retryXp() !== null ? 'Retry exchange' : 'Confirm exchange' }}
+              </button>
+              <h3 class="font-display mt-6 text-xl">Exchange history</h3>
+              @if (economy.historyError()) {
+                <p role="alert">{{ economy.historyError() }} <button class="underline" (click)="economy.loadHistory()">Retry</button></p>
+              }
+              <ul class="divide-y divide-[#35452E]/15 text-sm">
+                @for (entry of economy.history(); track entry.id) {
+                  <li class="flex flex-wrap justify-between gap-2 py-2">
+                    <time [attr.datetime]="entry.createdAt">{{ entry.createdAt | date:'mediumDate' }}</time>
+                    <span>{{ entry.xpSpent }} XP → {{ entry.coinsEarned }} coins</span>
+                  </li>
+                } @empty {
+                  @if (!economy.historyLoading() && !economy.historyError()) { <li class="py-2">No exchanges yet.</li> }
+                }
+              </ul>
+              @if (economy.historyLoading()) { <p role="status">Loading history…</p> }
+              @else if (economy.moreHistory()) { <button class="underline" (click)="economy.loadHistory(true)">Older exchanges</button> }
+            }
+          </dialog>
         }
       </div>
 
@@ -86,7 +144,10 @@ const CATEGORIES: { id: MarketplaceCategory; label: string }[] = [
                     class="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-[#35452E]/14 bg-[#FFFDF8] p-1.5"
                     [class.opacity-60]="!inventoryOnly() && !economy.hasPendingKey(item.id) && snapshot.wallet.xp < item.unlockXp"
                   >
-                    @if (resolvePlantId(item); as plantId) {
+                    @if (item.category === 'ANIMAL') {
+                      <app-animal-sprite [species]="item.assetId" role="img" [attr.aria-label]="item.name"
+                        class="h-full w-full" />
+                    } @else if (resolvePlantId(item); as plantId) {
                       <app-iso-plant-svg [plantId]="plantId" [sway]="false" sizeClass="h-full w-full" />
                     } @else {
                       <mat-icon class="!h-8 !w-8 !text-[32px] text-[#718F43]">eco</mat-icon>
@@ -96,11 +157,29 @@ const CATEGORIES: { id: MarketplaceCategory; label: string }[] = [
                     <h2 class="font-display text-xl font-semibold">{{ item.name }}</h2>
                     <p class="mt-1 text-sm text-[#58695B]">{{ item.description }}</p>
                     <p class="mt-2 text-xs">
-                      {{ item.footprint }} × {{ item.footprint }} tiles · {{ economy.ownedCount(item.id) }} owned
+                      @if (item.category !== 'ANIMAL') {
+                        {{ item.footprint }} × {{ item.footprint }} tiles ·
+                      }
+                      {{ economy.ownedCount(item.id) }} owned
                     </p>
                   </div>
                 </div>
-                @if (inventoryOnly()) {
+                @if (inventoryOnly() && item.category === 'ANIMAL') {
+                  @for (animal of snapshot.animals ?? []; track animal.id) {
+                    @if (animal.itemId === item.id) {
+                      <a routerLink="/garden" [queryParams]="{ animal: animal.id }"
+                        class="mt-3 self-start text-sm text-[#49634D] underline">
+                        Place {{ animal.customName || animal.name }} · #{{ animal.id }}
+                      </a>
+                      <form class="mt-2 flex gap-2" (submit)="$event.preventDefault(); economy.renameInventoryAnimal(animal.id, name.value)">
+                        <input #name class="min-w-0 flex-1 rounded-lg border border-[#718f43] bg-white px-2"
+                          [attr.aria-label]="'Name for ' + animal.name + ' #' + animal.id"
+                          [value]="animal.customName || animal.name" maxlength="40" required />
+                        <button type="submit" class="text-sm underline">Rename</button>
+                      </form>
+                    }
+                  }
+                } @else if (inventoryOnly()) {
                   <a
                     [routerLink]="['/garden']"
                     [queryParams]="{ item: item.id }"
@@ -108,7 +187,7 @@ const CATEGORIES: { id: MarketplaceCategory; label: string }[] = [
                   >
                     Place in my garden
                   </a>
-                } @else {
+                } @else if (!inventoryOnly()) {
                   <div class="mt-auto pt-4">
                     @if (!economy.hasPendingKey(item.id) && snapshot.wallet.xp < item.unlockXp) {
                       <p class="mb-2 text-sm">Unlocks at {{ item.unlockXp }} XP</p>
@@ -118,7 +197,7 @@ const CATEGORIES: { id: MarketplaceCategory; label: string }[] = [
                     <button
                       type="button"
                       (click)="buy(item)"
-                      [disabled]="economy.pendingItemId() !== null || (!economy.hasPendingKey(item.id) && (economy.error() !== '' || snapshot.wallet.xp < item.unlockXp || snapshot.wallet.coins < item.coinPrice))"
+                      [disabled]="economy.exchanging() || economy.pendingItemId() !== null || (!economy.hasPendingKey(item.id) && (economy.error() !== '' || snapshot.wallet.xp < item.unlockXp || snapshot.wallet.coins < item.coinPrice))"
                       class="storybook-btn-primary w-full rounded-full px-4 py-2 text-sm disabled:opacity-60"
                     >
                       @if (economy.pendingItemId() === item.id) {
@@ -149,6 +228,14 @@ export class MarketplacePage {
     { initialValue: this.route.snapshot.data['inventoryOnly'] === true },
   );
   protected readonly selectedCategory = signal<MarketplaceCategory>('ALL');
+  protected readonly amount = signal(0);
+  protected readonly validAmount = computed(() => {
+    const snapshot = this.economy.snapshot();
+    const xp = this.amount();
+    if (!snapshot?.exchangeRate || !Number.isSafeInteger(xp)) return false;
+    const step = snapshot.exchangeRate.xp;
+    return xp >= step && xp % step === 0 && xp <= (this.economy.retryXp() ?? snapshot.wallet.availableXp);
+  });
   protected readonly items = computed(() =>
     this.economy.items(this.selectedCategory(), this.inventoryOnly()),
   );
@@ -159,6 +246,12 @@ export class MarketplacePage {
         void this.economy.refresh();
       }
     });
+  }
+
+  protected openExchange(dialog: HTMLDialogElement, step: number): void {
+    this.amount.set(this.economy.retryXp() ?? step);
+    dialog.showModal();
+    void this.economy.loadHistory();
   }
 
   protected refresh(): void {
