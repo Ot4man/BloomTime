@@ -1,0 +1,219 @@
+/* Shared UI palette. Garden images, SVG fills and environmental colors are intentional artwork. */
+:root {
+  color-scheme: light;
+  --bloom-ink: #35452E;
+  --bloom-ink-soft: #5A6B4F;
+  --bloom-forest: #49634D;
+  --bloom-moss: #718F43;
+  --bloom-meadow: #A4C765;
+  --bloom-sage: #A8BFA0;
+  --bloom-cream: #FFF5DF;
+  --bloom-parchment: #F4E7CA;
+  --bloom-card: #FFF9EB;
+  --bloom-paper: #FFFDF8;
+  --bloom-white-surface: #FFFFFF;
+  --bloom-on-accent: #FFF5DF;
+  --bloom-white-ink: #FFFFFF;
+  --bloom-inverse: #35452E;
+  --bloom-forest-fill: #49634D;
+  --bloom-blossom: #F3B8CB;
+  --bloom-lavender: #C8B6DF;
+  --bloom-earth: #927052;
+  --bloom-muted-shop: #58695B;
+  --bloom-muted-profile: #59664F;
+  --bloom-muted-date: #647359;
+  --bloom-danger: #7B2E43;
+  --bloom-danger-strong: #8F3147;
+  --bloom-danger-ink: #58263A;
+  --bloom-danger-detail: #6F2C45;
+  --bloom-danger-fill: #8F3147;
+  --bloom-danger-hover: #732638;
+  --bloom-remove-fill: #9E4554;
+  --bloom-rose-surface: #F9E3EB;
+  --bloom-rose-hover: #F3D1DE;
+  --bloom-parchment-hover: #EAD9B5;
+  --bloom-parchment-deep: #EADDC0;
+  --bloom-parchment-muted: #E7DECB;
+  --bloom-success: #EDF3E0;
+  --bloom-success-soft: #E8F0D8;
+  --bloom-success-tint: #E6EED3;
+  --bloom-meadow-tint: #E4EAC8;
+  --bloom-profile-green: #DCE9CD;
+  --bloom-profile-rose: #F7E0DF;
+  --bloom-profile-blue: #E0E9F2;
+  --bloom-profile-gold: #F8EBCC;
+  --bloom-profile-purple: #E9E5F3;
+  --bloom-line-soft: #AAB99B;
+  --bloom-line-pale: #E5EADC;
+  --bloom-ring-soft: #E1E9CC;
+  --bloom-shadow-earth: #59442B;
+  --bloom-loading-start: #FFF6DC;
+  --bloom-loading-end: #C5DDA2;
+  --bloom-line: rgba(53, 69, 46, 0.22);
+  --bloom-panel: rgba(255, 245, 223, 0.94);
+  --bloom-panel-border: rgba(53, 69, 46, 0.24);
+  --bloom-panel-shadow: 0 6px 18px rgba(53, 69, 46, 0.13), 0 1px 0 rgba(255, 255, 255, 0.65) inset;
+  --bloom-card-border: rgba(53, 69, 46, 0.18);
+  --bloom-card-shadow: 0 4px 14px rgba(53, 69, 46, 0.08);
+  --bloom-shadow: 0 6px 20px rgba(53, 69, 46, 0.12), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  --bloom-focus: #56743C;
+  --bloom-table-line: #E4EADB;
+  --bloom-backdrop: #26362266;
+  --bloom-button-border: #35452E;
+  --bloom-button-hover: #49634D;
+  --bloom-field: transparent;
+  --bloom-timer-track: #E6D8B8;
+  --bloom-overlay: #35452E;
+  --sage: var(--bloom-sage);
+  --pink: var(--bloom-blossom);
+  --cream: var(--bloom-cream);
+  --lavender: var(--bloom-lavender);
+  --forest: var(--bloom-forest);
+  --ink: var(--bloom-ink);
+  --muted: var(--bloom-ink-soft);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bloom-ink: #EAECE2;
+  --bloom-ink-soft: #BBC5B4;
+  --bloom-forest: #B5D1A6;
+  --bloom-moss: #B2CD9B;
+  --bloom-meadow: #BEDC9D;
+  --bloom-sage: #A8BFA0;
+  --bloom-cream: #191E1A;
+  --bloom-parchment: #2A332B;
+  --bloom-card: #242C25;
+  --bloom-paper: #202921;
+  --bloom-white-surface: #242C25;
+  --bloom-on-accent: #172117;
+  --bloom-white-ink: #172117;
+  --bloom-inverse: #B5D1A6;
+  --bloom-forest-fill: #B5D1A6;
+  --bloom-blossom: #553A46;
+  --bloom-lavender: #4A4058;
+  --bloom-earth: #D7BA95;
+  --bloom-muted-shop: #BBC5B4;
+  --bloom-muted-profile: #BBC5B4;
+  --bloom-muted-date: #BBC5B4;
+  --bloom-danger: #F2B3C0;
+  --bloom-danger-strong: #F2B3C0;
+  --bloom-danger-ink: #F5C7D0;
+  --bloom-danger-detail: #F5C7D0;
+  --bloom-danger-fill: #E7A5B5;
+  --bloom-danger-hover: #F3BDCA;
+  --bloom-remove-fill: #E7A5B5;
+  --bloom-rose-surface: #442F36;
+  --bloom-rose-hover: #573B45;
+  --bloom-parchment-hover: #3B4838;
+  --bloom-parchment-deep: #35412F;
+  --bloom-parchment-muted: #303B31;
+  --bloom-success: #293D30;
+  --bloom-success-soft: #2B3A2C;
+  --bloom-success-tint: #2D3C2D;
+  --bloom-meadow-tint: #34422D;
+  --bloom-profile-green: #30432F;
+  --bloom-profile-rose: #493533;
+  --bloom-profile-blue: #2F3D47;
+  --bloom-profile-gold: #473F2E;
+  --bloom-profile-purple: #40394C;
+  --bloom-line-soft: #72866C;
+  --bloom-line-pale: #465341;
+  --bloom-ring-soft: #556A49;
+  --bloom-shadow-earth: #000000;
+  --bloom-loading-start: #242F26;
+  --bloom-loading-end: #19271F;
+  --bloom-line: rgba(188, 207, 175, 0.35);
+  --bloom-panel: rgba(31, 41, 33, 0.97);
+  --bloom-panel-border: rgba(188, 207, 175, 0.3);
+  --bloom-panel-shadow: 0 8px 24px #0005, 0 1px 0 #c9dfb50d inset;
+  --bloom-card-border: rgba(188, 207, 175, 0.25);
+  --bloom-card-shadow: 0 6px 18px #0003;
+  --bloom-shadow: 0 8px 24px #0005;
+  --bloom-focus: #C1DDA8;
+  --bloom-table-line: #465341;
+  --bloom-backdrop: #080E0BC4;
+  --bloom-button-border: #B2CD9B;
+  --bloom-button-hover: #C5DEB3;
+  --bloom-field: #19231B;
+  --bloom-timer-track: #45533D;
+  --bloom-overlay: #080E0B;
+}
+
+@theme inline {
+  --color-bloom-ink: var(--bloom-ink);
+  --color-bloom-ink-soft: var(--bloom-ink-soft);
+  --color-bloom-forest: var(--bloom-forest);
+  --color-bloom-moss: var(--bloom-moss);
+  --color-bloom-meadow: var(--bloom-meadow);
+  --color-bloom-sage: var(--bloom-sage);
+  --color-bloom-cream: var(--bloom-cream);
+  --color-bloom-parchment: var(--bloom-parchment);
+  --color-bloom-card: var(--bloom-card);
+  --color-bloom-paper: var(--bloom-paper);
+  --color-bloom-white-surface: var(--bloom-white-surface);
+  --color-bloom-on-accent: var(--bloom-on-accent);
+  --color-bloom-white-ink: var(--bloom-white-ink);
+  --color-bloom-inverse: var(--bloom-inverse);
+  --color-bloom-forest-fill: var(--bloom-forest-fill);
+  --color-bloom-blossom: var(--bloom-blossom);
+  --color-bloom-lavender: var(--bloom-lavender);
+  --color-bloom-earth: var(--bloom-earth);
+  --color-bloom-muted-shop: var(--bloom-muted-shop);
+  --color-bloom-muted-profile: var(--bloom-muted-profile);
+  --color-bloom-muted-date: var(--bloom-muted-date);
+  --color-bloom-danger: var(--bloom-danger);
+  --color-bloom-danger-strong: var(--bloom-danger-strong);
+  --color-bloom-danger-ink: var(--bloom-danger-ink);
+  --color-bloom-danger-detail: var(--bloom-danger-detail);
+  --color-bloom-danger-fill: var(--bloom-danger-fill);
+  --color-bloom-danger-hover: var(--bloom-danger-hover);
+  --color-bloom-remove-fill: var(--bloom-remove-fill);
+  --color-bloom-rose-surface: var(--bloom-rose-surface);
+  --color-bloom-rose-hover: var(--bloom-rose-hover);
+  --color-bloom-parchment-hover: var(--bloom-parchment-hover);
+  --color-bloom-parchment-deep: var(--bloom-parchment-deep);
+  --color-bloom-parchment-muted: var(--bloom-parchment-muted);
+  --color-bloom-success: var(--bloom-success);
+  --color-bloom-success-soft: var(--bloom-success-soft);
+  --color-bloom-success-tint: var(--bloom-success-tint);
+  --color-bloom-meadow-tint: var(--bloom-meadow-tint);
+  --color-bloom-profile-green: var(--bloom-profile-green);
+  --color-bloom-profile-rose: var(--bloom-profile-rose);
+  --color-bloom-profile-blue: var(--bloom-profile-blue);
+  --color-bloom-profile-gold: var(--bloom-profile-gold);
+  --color-bloom-profile-purple: var(--bloom-profile-purple);
+  --color-bloom-line-soft: var(--bloom-line-soft);
+  --color-bloom-line-pale: var(--bloom-line-pale);
+  --color-bloom-ring-soft: var(--bloom-ring-soft);
+  --color-bloom-shadow-earth: var(--bloom-shadow-earth);
+  --color-bloom-loading-start: var(--bloom-loading-start);
+  --color-bloom-loading-end: var(--bloom-loading-end);
+  --color-bloom-line: var(--bloom-line);
+  --color-bloom-overlay: var(--bloom-overlay);
+}
+
+.theme-option { color: var(--bloom-ink); }
+.theme-option:hover { background: var(--bloom-parchment); }
+.theme-option[aria-pressed="true"] { background: var(--bloom-forest-fill); color: var(--bloom-on-accent); }
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--bloom-focus);
+  outline-offset: 3px;
+}
+dialog { background-color: var(--bloom-white-surface); color: var(--bloom-ink); }
+dialog::backdrop { background: var(--bloom-backdrop); }
+input, textarea, select { accent-color: var(--bloom-moss); }
+:root[data-theme="dark"] :where(input, textarea, select) {
+  background-color: var(--bloom-field);
+  color: var(--bloom-ink);
+  border-color: var(--bloom-line-soft);
+}
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder { color: var(--bloom-ink-soft); opacity: 1; }
+.flower-choice { background-color: var(--flower-card, var(--flower-tint)); }
+:root[data-theme="dark"] .flower-choice { --flower-card: var(--bloom-card); }
+:root[data-theme="dark"] .flower-choice[aria-pressed="true"] { --flower-card: var(--bloom-success); }
+
+@media (max-width: 639px) {
+  .garden-settings { bottom: 7rem; max-height: calc(100dvh - 8rem); }
+}

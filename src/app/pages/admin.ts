@@ -13,10 +13,10 @@ type Status = Row['status'];
   imports: [DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="mx-auto max-w-7xl px-4 py-10 text-[#35452e]">
+    <section class="mx-auto max-w-7xl px-4 py-10 text-bloom-ink">
       <h1 class="font-display text-4xl">Admin Dashboard</h1>
       @if (denied()) {
-        <p role="alert" class="my-4 text-[#8f3147]">Administrator access is required.
+        <p role="alert" class="my-4 text-bloom-danger-strong">Administrator access is required.
           <a routerLink="/profile" class="underline">Return to profile</a>
         </p>
       } @else {
@@ -29,18 +29,18 @@ type Status = Row['status'];
           }
         </dl>
       }
-      <div class="rounded-3xl bg-white p-5 shadow-sm">
+      <div class="rounded-3xl bg-bloom-white-surface p-5 shadow-sm">
         <div class="flex flex-wrap gap-3">
           @for (tab of tabs; track tab) {
             <button class="rounded-full px-5 py-2 capitalize" [attr.aria-pressed]="kind() === tab"
               [disabled]="busy()" (click)="select(tab)">{{ tab }}</button>
           }
-          <input class="ml-auto rounded-full border border-[#aab99b] px-4 py-2" type="search"
+          <input class="ml-auto rounded-full border border-bloom-line-soft px-4 py-2" type="search"
             [attr.aria-label]="'Search '+kind()" [placeholder]="'Search '+kind()" [value]="search()"
             maxlength="160" [disabled]="busy()" (input)="filter($any($event.target).value)" />
         </div>
         @if (error()) {
-          <p role="alert" class="my-4 text-[#8f3147]">{{ error() }} <button class="underline" (click)="refresh()">Retry</button></p>
+          <p role="alert" class="my-4 text-bloom-danger-strong">{{ error() }} <button class="underline" (click)="refresh()">Retry</button></p>
         }
         @if (loading()) { <p role="status" class="py-6">Loading {{ kind() }}…</p> }
         @else if (rows().length) {
@@ -75,7 +75,7 @@ type Status = Row['status'];
                         } @else {
                           <button (click)="open(row, 'ACTIVE', dialog)">{{ isAccount(row) ? 'Unblock' : 'Restore' }}</button>
                         }
-                        <button class="text-[#8f3147]" (click)="open(row, 'REMOVED', dialog)">Remove</button>
+                        <button class="text-bloom-danger-strong" (click)="open(row, 'REMOVED', dialog)">Remove</button>
                       }
                     </td>
                   </tr>
@@ -90,7 +90,7 @@ type Status = Row['status'];
           <button [disabled]="!more() || loading() || busy()" (click)="go(page()+1)">Next</button>
         </div>
       </div>
-      <dialog #dialog aria-label="Management details" class="m-auto max-w-[90vw] rounded-3xl p-6 text-[#35452e]"
+      <dialog #dialog aria-label="Management details" class="m-auto max-w-[90vw] rounded-3xl p-6 text-bloom-ink"
         (cancel)="busy() && $event.preventDefault()">
         @if (selected(); as row) {
           <h2 class="font-display text-2xl">{{ title() }}</h2>
@@ -113,11 +113,11 @@ type Status = Row['status'];
     </section>
   `,
   styles: `
-    th,td {padding:.9rem .6rem;border-bottom:1px solid #e4eadb}
+    th,td {padding:.9rem .6rem;border-bottom:1px solid var(--bloom-table-line)}
     td button {margin-right:.7rem;text-decoration:underline}
     button:disabled {opacity:.45}
-    [aria-pressed=true] {background:#dce9cd}
-    dialog::backdrop {background:#26362266}
+    [aria-pressed=true] {background:var(--bloom-profile-green)}
+    dialog::backdrop {background:var(--bloom-backdrop)}
   `,
 })
 export class AdminPage {

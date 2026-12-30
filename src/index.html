@@ -2,6 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script>
+      // Apply before styles and body paint; keep the storage contract in ThemeService.
+      (() => {
+        let preference = 'system';
+        try {
+          const saved = localStorage.getItem('bloomtime.theme.v1');
+          if (saved === 'light' || saved === 'dark') preference = saved;
+        } catch { /* Storage can be disabled. */ }
+        const dark = preference === 'dark' || (preference === 'system' &&
+          typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <title>BloomTime — Your Little Garden of Focus</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -28,7 +42,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#FFF5DF] text-[#35452E] antialiased">
+  <body class="bg-bloom-cream text-bloom-ink antialiased">
     <app-root></app-root>
   </body>
 </html>

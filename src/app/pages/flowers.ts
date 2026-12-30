@@ -9,14 +9,14 @@ import { FlowerSvg } from '../components/flower-svg';
   imports: [MatIconModule, FlowerSvg],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mx-auto max-w-6xl px-6 py-12 text-[#35452E]">
+    <div class="mx-auto max-w-6xl px-6 py-12 text-bloom-ink">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="text-sm font-semibold text-[#718F43]">Starter seed collection</p>
-          <h1 class="font-display mt-1 text-3xl font-semibold text-[#35452E] sm:text-4xl">
+          <p class="text-sm font-semibold text-bloom-moss">Starter seed collection</p>
+          <h1 class="font-display mt-1 text-3xl font-semibold text-bloom-ink sm:text-4xl">
             Select Your Flower
           </h1>
-          <p class="mt-2 max-w-xl text-sm text-[#5A6B4F]">
+          <p class="mt-2 max-w-xl text-sm text-bloom-ink-soft">
             Each variety grows through five gentle stages during your focus session. Choose the
             bloom that feels right for what you are working on today.
           </p>
@@ -37,10 +37,10 @@ import { FlowerSvg } from '../components/flower-svg';
             type="button"
             (click)="store.selectFlower(flower.id)"
             [attr.aria-pressed]="store.selectedFlowerId() === flower.id"
-            class="group flex flex-col items-center rounded-[2rem] border-2 p-7 text-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#718F43]"
-            [style.backgroundColor]="store.selectedFlowerId() === flower.id ? flower.surfaceTint : '#FFF9EB'"
-            [class.border-[#718F43]]="store.selectedFlowerId() === flower.id"
-            [class.border-[#35452E]/16]="store.selectedFlowerId() !== flower.id"
+            class="flower-choice group flex flex-col items-center rounded-[2rem] border-2 p-7 text-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bloom-moss"
+            [style.--flower-tint]="store.selectedFlowerId() === flower.id ? flower.surfaceTint : '#FFF9EB'"
+            [class.border-bloom-moss]="store.selectedFlowerId() === flower.id"
+            [class.border-bloom-ink/16]="store.selectedFlowerId() !== flower.id"
             [class.shadow-sm]="store.selectedFlowerId() === flower.id"
           >
             <div class="transition-transform duration-200 group-hover:scale-105">
@@ -48,20 +48,20 @@ import { FlowerSvg } from '../components/flower-svg';
             </div>
 
             <div class="mt-2 flex items-center gap-2">
-              <h2 class="font-display text-2xl font-semibold text-[#35452E]">{{ flower.name }}</h2>
+              <h2 class="font-display text-2xl font-semibold text-bloom-ink">{{ flower.name }}</h2>
             </div>
-            <p class="text-xs italic text-[#927052]">{{ flower.latinName }}</p>
+            <p class="text-xs italic text-bloom-earth">{{ flower.latinName }}</p>
 
-            <p class="mt-3 text-sm leading-relaxed text-[#5A6B4F]">
+            <p class="mt-3 text-sm leading-relaxed text-bloom-ink-soft">
               {{ flower.description }}
             </p>
 
-            <div class="mt-5 flex w-full items-center justify-between border-t border-[#35452E]/12 pt-4 text-xs">
-              <span class="text-[#5A6B4F]">{{ flower.pairing }}</span>
+            <div class="mt-5 flex w-full items-center justify-between border-t border-bloom-ink/12 pt-4 text-xs">
+              <span class="text-bloom-ink-soft">{{ flower.pairing }}</span>
               <span
                 class="font-semibold whitespace-nowrap"
-                [class.text-[#718F43]]="store.selectedFlowerId() === flower.id"
-                [class.text-[#5A6B4F]]="store.selectedFlowerId() !== flower.id"
+                [class.text-bloom-moss]="store.selectedFlowerId() === flower.id"
+                [class.text-bloom-ink-soft]="store.selectedFlowerId() !== flower.id"
               >
                 {{ store.selectedFlowerId() === flower.id ? 'Selected' : 'Select' }}
               </span>

@@ -15,15 +15,15 @@ import { FlowerSvg } from '../components/flower-svg';
   imports: [RouterLink, MatIconModule, FlowerSvg],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mx-auto max-w-4xl px-6 py-12 text-[#35452E]">
+    <div class="mx-auto max-w-4xl px-6 py-12 text-bloom-ink">
       <div class="text-center">
-        <p class="text-sm font-semibold text-[#718F43]">
+        <p class="text-sm font-semibold text-bloom-moss">
           {{ statusCaption() }}
         </p>
-        <h1 class="font-display mt-2 text-3xl font-semibold text-[#35452E] sm:text-4xl">
+        <h1 class="font-display mt-2 text-3xl font-semibold text-bloom-ink sm:text-4xl">
           {{ headingText() }}
         </h1>
-        <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5A6B4F]">
+        <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-bloom-ink-soft">
           {{ motivationText() }}
         </p>
       </div>
@@ -42,14 +42,14 @@ import { FlowerSvg } from '../components/flower-svg';
         }
 
         <!-- Progress Ring + Growing Flower -->
-        <div class="relative flex h-64 w-64 items-center justify-center rounded-full bg-[#F4E7CA]/65">
+        <div class="relative flex h-64 w-64 items-center justify-center rounded-full bg-bloom-parchment/65">
           <svg class="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 240 240" aria-hidden="true">
             <circle
               cx="120"
               cy="120"
               r="110"
               fill="none"
-              stroke="#E6D8B8"
+              stroke="var(--bloom-timer-track)"
               stroke-width="6"
             />
             <circle
@@ -75,30 +75,30 @@ import { FlowerSvg } from '../components/flower-svg';
         </div>
 
         <!-- Stage & Growth Readout -->
-        <div class="mt-2 flex items-center gap-2 text-xs text-[#5A6B4F]">
+        <div class="mt-2 flex items-center gap-2 text-xs text-bloom-ink-soft">
           <span>Stage {{ displayStage().index }} of 5</span>
           <span aria-hidden="true">·</span>
           <span>{{ displayStage().label }}</span>
           <span aria-hidden="true">·</span>
-          <span class="font-mono-num font-semibold text-[#718F43]">{{ formattedGrowthPct() }}%</span>
+          <span class="font-mono-num font-semibold text-bloom-moss">{{ formattedGrowthPct() }}%</span>
         </div>
 
         <!-- Main Countdown Timer -->
-        <p class="font-mono-num mt-3 text-6xl font-medium tracking-tight text-[#35452E]">
+        <p class="font-mono-num mt-3 text-6xl font-medium tracking-tight text-bloom-ink">
           {{ formattedCountdown() }}
         </p>
 
         <!-- Progress Bar -->
-        <div class="mt-6 h-2.5 w-full max-w-xs overflow-hidden rounded-full border border-[#35452E]/12 bg-[#F4E7CA]">
+        <div class="mt-6 h-2.5 w-full max-w-xs overflow-hidden rounded-full border border-bloom-ink/12 bg-bloom-parchment">
           <div
-            class="h-full rounded-full bg-[#718F43] transition-[width] duration-300"
+            class="h-full rounded-full bg-bloom-moss transition-[width] duration-300"
             [style.width.%]="displayGrowthPct()"
           ></div>
         </div>
 
         <!-- Duration Picker (when idle) -->
         @if (!store.activeSession()) {
-          <label for="focus-task-name" class="mt-6 block w-full max-w-xs text-left text-xs font-semibold text-[#5A6B4F]">
+          <label for="focus-task-name" class="mt-6 block w-full max-w-xs text-left text-xs font-semibold text-bloom-ink-soft">
             What are you focusing on? <span class="font-normal">(optional)</span>
           </label>
           <input
@@ -108,7 +108,7 @@ import { FlowerSvg } from '../components/flower-svg';
             [value]="taskName()"
             (input)="onTaskNameInput($event)"
             placeholder="e.g. Review biology notes"
-            class="mt-1 w-full max-w-xs rounded-xl border border-[#35452E]/20 bg-[#FFFDF8] px-4 py-2 text-sm text-[#35452E] outline-none focus:border-[#718F43]"
+            class="mt-1 w-full max-w-xs rounded-xl border border-bloom-ink/20 bg-bloom-paper px-4 py-2 text-sm text-bloom-ink outline-none focus:border-bloom-moss"
           />
 
           <div class="mt-7 flex flex-wrap items-center justify-center gap-2">
@@ -117,12 +117,12 @@ import { FlowerSvg } from '../components/flower-svg';
                 type="button"
                 (click)="setDuration(mins)"
                 class="rounded-full border px-5 py-2 text-sm font-semibold transition-colors whitespace-nowrap"
-                [class.bg-[#C8B6DF]]="durationMinutes() === mins"
-                [class.border-[#35452E]/25]="durationMinutes() === mins"
-                [class.text-[#35452E]]="durationMinutes() === mins"
-                [class.bg-[#F4E7CA]]="durationMinutes() !== mins"
-                [class.border-[#35452E]/10]="durationMinutes() !== mins"
-                [class.text-[#5A6B4F]]="durationMinutes() !== mins"
+                [class.bg-bloom-lavender]="durationMinutes() === mins"
+                [class.border-bloom-ink/25]="durationMinutes() === mins"
+                [class.text-bloom-ink]="durationMinutes() === mins"
+                [class.bg-bloom-parchment]="durationMinutes() !== mins"
+                [class.border-bloom-ink/10]="durationMinutes() !== mins"
+                [class.text-bloom-ink-soft]="durationMinutes() !== mins"
               >
                 {{ mins }} min
               </button>
@@ -136,11 +136,11 @@ import { FlowerSvg } from '../components/flower-svg';
                 type="button"
                 (click)="chooseFlower(flower.id)"
                 class="rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap"
-                [class.border-[#718F43]]="store.selectedFlowerId() === flower.id"
-                [class.bg-[#A4C765]/28]="store.selectedFlowerId() === flower.id"
-                [class.text-[#35452E]]="store.selectedFlowerId() === flower.id"
-                [class.border-[#35452E]/15]="store.selectedFlowerId() !== flower.id"
-                [class.text-[#5A6B4F]]="store.selectedFlowerId() !== flower.id"
+                [class.border-bloom-moss]="store.selectedFlowerId() === flower.id"
+                [class.bg-bloom-meadow/28]="store.selectedFlowerId() === flower.id"
+                [class.text-bloom-ink]="store.selectedFlowerId() === flower.id"
+                [class.border-bloom-ink/15]="store.selectedFlowerId() !== flower.id"
+                [class.text-bloom-ink-soft]="store.selectedFlowerId() !== flower.id"
               >
                 {{ flower.name }}
               </button>
@@ -177,7 +177,7 @@ import { FlowerSvg } from '../components/flower-svg';
             <button
               type="button"
               (click)="pause()"
-              class="inline-flex items-center gap-2 rounded-full border border-[#35452E]/20 bg-[#F3B8CB] px-7 py-3 text-sm font-semibold text-[#35452E] transition-opacity hover:opacity-90"
+              class="inline-flex items-center gap-2 rounded-full border border-bloom-ink/20 bg-bloom-blossom px-7 py-3 text-sm font-semibold text-bloom-ink transition-opacity hover:opacity-90"
             >
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">pause</mat-icon>
               Pause
@@ -198,13 +198,13 @@ import { FlowerSvg } from '../components/flower-svg';
           @if (store.activeSession()) {
             <button type="button" (click)="start()"
               [disabled]="store.changingSession() || store.loadingSessions()"
-              class="rounded-full border border-[#35452E]/25 px-6 py-3 text-sm font-semibold">
+              class="rounded-full border border-bloom-ink/25 px-6 py-3 text-sm font-semibold">
               Start new session
             </button>
             <button
               type="button"
               (click)="reset()"
-              class="inline-flex items-center gap-2 rounded-full border border-[#35452E]/25 bg-[#F4E7CA] px-6 py-3 text-sm font-semibold text-[#35452E] transition-colors hover:bg-[#FFF5DF]"
+              class="inline-flex items-center gap-2 rounded-full border border-bloom-ink/25 bg-bloom-parchment px-6 py-3 text-sm font-semibold text-bloom-ink transition-colors hover:bg-bloom-cream"
             >
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">restart_alt</mat-icon>
               Reset
@@ -212,7 +212,7 @@ import { FlowerSvg } from '../components/flower-svg';
             <button
               type="button"
               (click)="cancel()"
-              class="inline-flex items-center gap-2 rounded-full border border-[#7B2E43]/30 bg-[#F3B8CB]/55 px-6 py-3 text-sm font-semibold text-[#58263A] transition-colors hover:bg-[#F3B8CB]"
+              class="inline-flex items-center gap-2 rounded-full border border-bloom-danger/30 bg-bloom-blossom/55 px-6 py-3 text-sm font-semibold text-bloom-danger-ink transition-colors hover:bg-bloom-blossom"
             >
               <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">cancel</mat-icon>
               Cancel session
@@ -221,12 +221,12 @@ import { FlowerSvg } from '../components/flower-svg';
         </div>
 
         @if (store.syncError()) {
-          <p class="mt-4 text-sm text-[#7B2E43]" role="alert">{{ store.syncError() }}</p>
+          <p class="mt-4 text-sm text-bloom-danger" role="alert">{{ store.syncError() }}</p>
         }
       </div>
 
       <p class="mt-6 text-center text-sm">
-        <a routerLink="/session-history" class="font-semibold text-[#49634D] underline">View focus history</a>
+        <a routerLink="/session-history" class="font-semibold text-bloom-forest underline">View focus history</a>
       </p>
 
       <!-- Five-stage track beneath timer -->
@@ -234,14 +234,14 @@ import { FlowerSvg } from '../components/flower-svg';
         @for (label of stageLabels; track label.index) {
           <div
             class="border-t-2 pt-3 transition-colors"
-            [class.border-[#718F43]]="displayStage().index >= label.index"
-            [class.border-[#35452E]/18]="displayStage().index < label.index"
+            [class.border-bloom-moss]="displayStage().index >= label.index"
+            [class.border-bloom-ink/18]="displayStage().index < label.index"
           >
-            <p class="font-mono-num text-[11px] text-[#5A6B4F]">{{ label.pct }}</p>
+            <p class="font-mono-num text-[11px] text-bloom-ink-soft">{{ label.pct }}</p>
             <p
               class="mt-0.5 text-xs font-semibold"
-              [class.text-[#35452E]]="displayStage().index >= label.index"
-              [class.text-[#5A6B4F]]="displayStage().index < label.index"
+              [class.text-bloom-ink]="displayStage().index >= label.index"
+              [class.text-bloom-ink-soft]="displayStage().index < label.index"
             >
               {{ label.name }}
             </p>
@@ -250,11 +250,11 @@ import { FlowerSvg } from '../components/flower-svg';
       </div>
 
       @if (showBloomCelebration()) {
-        <div class="mx-auto mt-8 max-w-lg rounded-3xl border-2 border-[#718F43]/40 bg-[#EDF3E0] p-6 text-center">
-          <p class="font-display text-xl font-semibold text-[#35452E]">
+        <div class="mx-auto mt-8 max-w-lg rounded-3xl border-2 border-bloom-moss/40 bg-bloom-success p-6 text-center">
+          <p class="font-display text-xl font-semibold text-bloom-ink">
             Congratulations! Your {{ activeFlower().name }} bloomed completely.
           </p>
-          <p class="mt-1 text-sm text-[#5A6B4F]">
+          <p class="mt-1 text-sm text-bloom-ink-soft">
             It has been planted safely in your garden collection.
           </p>
           <div class="mt-4 flex justify-center gap-3">
@@ -267,7 +267,7 @@ import { FlowerSvg } from '../components/flower-svg';
             <button
               type="button"
               (click)="store.clearLastCompleted()"
-              class="rounded-full border border-[#35452E]/25 bg-[#FFF5DF] px-5 py-2 text-sm font-semibold text-[#35452E]"
+              class="rounded-full border border-bloom-ink/25 bg-bloom-cream px-5 py-2 text-sm font-semibold text-bloom-ink"
             >
               Grow Another
             </button>

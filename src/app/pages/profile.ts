@@ -5,16 +5,17 @@ import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AccountService, avatars, type Profile } from '../core/account.service';
 import { GardenStore } from '../core/garden.store';
+import { ThemeSelector } from '../components/theme-controls';
 
 @Component({
   selector: 'app-profile',
   providers: [AccountService],
-  imports: [DatePipe, RouterLink, ReactiveFormsModule, MatIconModule],
+  imports: [DatePipe, RouterLink, ReactiveFormsModule, MatIconModule, ThemeSelector],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="mx-auto max-w-4xl px-4 py-10 text-[#35452e] sm:py-16">
+    <section class="mx-auto max-w-4xl px-4 py-10 text-bloom-ink sm:py-16">
       @if (api.error()) {
-        <p role="alert" class="mb-4 text-center text-[#8f3147]">{{ api.error() }}
+        <p role="alert" class="mb-4 text-center text-bloom-danger-strong">{{ api.error() }}
           <button class="underline" (click)="api.loadProfile()">Retry</button>
         </p>
       } @else if (api.loading()) {
@@ -23,26 +24,26 @@ import { GardenStore } from '../core/garden.store';
         <p role="status" class="mb-4 text-center">{{ api.notice() }}</p>
       }
       @if (api.profile(); as p) {
-        <article class="relative grid overflow-hidden rounded-[2rem] bg-white shadow-lg shadow-[#59442b]/10 md:grid-cols-2">
+        <article class="relative grid overflow-hidden rounded-[2rem] bg-bloom-white-surface shadow-lg shadow-bloom-shadow-earth/10 md:grid-cols-2">
           <div class="relative flex min-w-0 flex-col items-center px-7 py-12 text-center">
             <img src="/assets/avatars/daisy.svg" class="absolute -left-6 -top-6 w-32 -rotate-12" alt="" />
             <img src="/assets/avatars/mushroom.svg" class="absolute -bottom-6 -right-5 w-24 rotate-12" alt="" />
-            <img [src]="'/assets/avatars/'+p.avatar+'.svg'" [alt]="p.avatar" class="z-10 size-36 rounded-full ring-4 ring-[#e1e9cc]" />
+            <img [src]="'/assets/avatars/'+p.avatar+'.svg'" [alt]="p.avatar" class="z-10 size-36 rounded-full ring-4 ring-bloom-ring-soft" />
             <h1 class="font-display mt-6 break-all text-3xl font-semibold">&#64;{{ p.username }}</h1>
             <p class="mt-2 break-all text-lg">{{ p.displayName }}</p>
-            <p class="mt-4 max-w-full whitespace-pre-wrap break-words text-[#59664f]">{{ p.biography || 'Add a little about yourself in Edit Profile.' }}</p>
-            <p class="mt-5 text-sm text-[#647359]">Joined {{ p.createdAt | date:'longDate' }}</p>
+            <p class="mt-4 max-w-full whitespace-pre-wrap break-words text-bloom-muted-profile">{{ p.biography || 'Add a little about yourself in Edit Profile.' }}</p>
+            <p class="mt-5 text-sm text-bloom-muted-date">Joined {{ p.createdAt | date:'longDate' }}</p>
             <dl class="mt-6 flex gap-8">
               <div><dt>Planted</dt><dd class="font-display text-2xl">{{ p.planted }}</dd></div>
               <div><dt>Focus time</dt><dd class="font-display text-2xl">{{ p.focusMinutes }} min</dd></div>
             </dl>
           </div>
-          <nav aria-label="Profile" class="flex flex-col justify-center gap-4 border-[#e5eadc] p-7 md:border-l md:p-12">
-            <a routerLink="/garden" class="action bg-[#dce9cd]"><mat-icon>yard</mat-icon>My Garden</a>
-            <a routerLink="/collection" class="action bg-[#f7e0df]"><mat-icon>local_florist</mat-icon>My Collection</a>
-            <a routerLink="/stats" class="action bg-[#e0e9f2]"><mat-icon>bar_chart</mat-icon>Focus Statistics</a>
-            <button class="action bg-[#f8ebcc]" [disabled]="api.loading()" (click)="edit(p)"><mat-icon>edit</mat-icon>Edit Profile</button>
-            <button class="action bg-[#e9e5f3]" (click)="settings.showModal()"><mat-icon>settings</mat-icon>Settings</button>
+          <nav aria-label="Profile" class="flex flex-col justify-center gap-4 border-bloom-line-pale p-7 md:border-l md:p-12">
+            <a routerLink="/garden" class="action bg-bloom-profile-green"><mat-icon>yard</mat-icon>My Garden</a>
+            <a routerLink="/collection" class="action bg-bloom-profile-rose"><mat-icon>local_florist</mat-icon>My Collection</a>
+            <a routerLink="/stats" class="action bg-bloom-profile-blue"><mat-icon>bar_chart</mat-icon>Focus Statistics</a>
+            <button class="action bg-bloom-profile-gold" [disabled]="api.loading()" (click)="edit(p)"><mat-icon>edit</mat-icon>Edit Profile</button>
+            <button class="action bg-bloom-profile-purple" (click)="settings.showModal()"><mat-icon>settings</mat-icon>Settings</button>
           </nav>
         </article>
       }
@@ -70,7 +71,7 @@ import { GardenStore } from '../core/garden.store';
               </button>
             }
           </fieldset>
-          @if (api.saveError()) { <p role="alert" class="text-[#8f3147]">{{ api.saveError() }}</p> }
+          @if (api.saveError()) { <p role="alert" class="text-bloom-danger-strong">{{ api.saveError() }}</p> }
           <div class="flex justify-end gap-4">
             <button type="button" [disabled]="api.saving()" (click)="editor.close()">Cancel</button>
             <button class="storybook-btn-primary rounded-full px-5 py-2" [disabled]="api.saving()">
@@ -82,6 +83,7 @@ import { GardenStore } from '../core/garden.store';
       <dialog #settings aria-label="Settings" class="modal">
         <h2 class="font-display text-2xl">Account settings</h2>
         <p class="my-4 break-all">{{ store.currentUser()?.email }}</p>
+        <div class="mb-5"><app-theme-selector /></div>
         <div class="flex justify-between gap-6">
           <button (click)="settings.close()">Close</button>
           <button class="underline" (click)="signOut()">Sign out</button>
@@ -92,11 +94,11 @@ import { GardenStore } from '../core/garden.store';
   styles: `
     .action {display:flex;align-items:center;gap:1rem;border-radius:2rem;padding:1rem 1.5rem;font-weight:600}
     .action:hover {filter:brightness(.96)}
-    .modal {margin:auto;padding:1.5rem;border-radius:1.5rem;width:min(92vw,30rem);max-height:90dvh;overflow:auto;color:#35452e}
-    .modal::backdrop {background:#26362266}
-    input,textarea {display:block;width:100%;padding:.5rem;border:1px solid #aab99b;border-radius:.65rem}
-    [aria-pressed=true] {outline:3px solid #56743c;outline-offset:2px}
-    button:focus-visible {outline:3px solid #35452e;outline-offset:4px}
+    .modal {margin:auto;padding:1.5rem;border-radius:1.5rem;width:min(92vw,30rem);max-height:90dvh;overflow:auto;color:var(--bloom-ink)}
+    .modal::backdrop {background:var(--bloom-backdrop)}
+    input,textarea {display:block;width:100%;padding:.5rem;border:1px solid var(--bloom-line-soft);border-radius:.65rem}
+    [aria-pressed=true] {outline:3px solid var(--bloom-focus);outline-offset:2px}
+    button:focus-visible {outline:3px solid var(--bloom-ink);outline-offset:4px}
     button:disabled {opacity:.65}
   `,
 })

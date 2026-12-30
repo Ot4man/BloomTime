@@ -52,10 +52,12 @@ import type { Animal } from '../../core/bloomtime-data.service';
 import { IsoStatusPanel } from './iso-status-panel';
 import { IsoTimerPanel } from './iso-timer-panel';
 import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
+import { ThemeSelector } from '../theme-controls';
 
 @Component({
   selector: 'app-iso-garden-world',
   imports: [
+    ThemeSelector,
     RouterLink,
     MatIconModule,
     IsoPlantSvg,
@@ -78,9 +80,9 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
       class="relative h-dvh w-full overflow-hidden bg-[#A7C15D] select-none"
     >
       @if (!gardenSnapshot()) {
-        <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-[#fff6dc] to-[#c5dda2]">
-          <div class="flex flex-col items-center gap-3 text-[#35452e]">
-            <mat-icon class="!h-12 !w-12 !text-5xl text-[#718f43] motion-safe:animate-pulse" aria-hidden="true">spa</mat-icon>
+        <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-bloom-loading-start to-bloom-loading-end">
+          <div class="flex flex-col items-center gap-3 text-bloom-ink">
+            <mat-icon class="!h-12 !w-12 !text-5xl text-bloom-moss motion-safe:animate-pulse" aria-hidden="true">spa</mat-icon>
             @if (auth.restoringSession() || loadingGarden()) {
               <p class="font-display text-xl" role="status">Growing your garden…</p>
             }
@@ -174,7 +176,7 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
             >
               <div class="relative aspect-[80/96] w-full">
                 @if (selectedObjectId() === item.obj.id) {
-                  <span class="absolute bottom-[4%] left-1/2 h-[22%] w-[76%] -translate-x-1/2 rounded-full border-2 border-[#FFFFFF] bg-[#49634D]/25"></span>
+                  <span class="absolute bottom-[4%] left-1/2 h-[22%] w-[76%] -translate-x-1/2 rounded-full border-2 border-white bg-bloom-forest-fill/25"></span>
                 }
                 <app-iso-plant-svg [plantId]="item.obj.plantId" [sway]="true" sizeClass="h-full w-full" />
               </div>
@@ -247,7 +249,7 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
 
       <!-- Subtle Empty Campus Onboarding Hint (auto-hides once user plants their first flower) -->
       @if (editable() && gardenState().plantedObjects.length === 0 && !selectedTile() && toolMode() === 'SELECT') {
-        <div class="storybook-panel pointer-events-none absolute top-4 left-1/2 z-20 hidden -translate-x-1/2 rounded-full px-4 py-1.5 text-xs font-semibold text-[#35452E] lg:block">
+        <div class="storybook-panel pointer-events-none absolute top-4 left-1/2 z-20 hidden -translate-x-1/2 rounded-full px-4 py-1.5 text-xs font-semibold text-bloom-ink lg:block">
           Click any empty green lawn tile to plant your first flower
         </div>
       }
@@ -257,30 +259,30 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
         <div class="flex flex-wrap items-center gap-2">
           <a
             routerLink="/"
-            class="storybook-panel inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] transition-colors hover:bg-[#FFF9EB]"
+            class="storybook-panel inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-bloom-ink transition-colors hover:bg-bloom-card"
           >
-            <mat-icon class="!h-[15px] !w-[15px] !text-[15px] text-[#718F43]">eco</mat-icon>
+            <mat-icon class="!h-[15px] !w-[15px] !text-[15px] text-bloom-moss">eco</mat-icon>
             BloomTime
           </a>
-          <a routerLink="/shared-gardens" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] hover:bg-[#FFF9EB]">
+          <a routerLink="/shared-gardens" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-bloom-ink hover:bg-bloom-card">
             Discover gardens
           </a>
           @if (gardenTarget()?.kind !== 'personal') {
-            <a routerLink="/garden" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] hover:bg-[#FFF9EB]">
+            <a routerLink="/garden" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-bloom-ink hover:bg-bloom-card">
               My garden
             </a>
           }
           @if (editable()) {
-            <button type="button" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E]"
+            <button type="button" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-bloom-ink"
               (click)="chooseAnimal(null, 'inventory')">Animals</button>
           }
           @if (editable() && !isSharedGarden()) {
-            <a routerLink="/marketplace" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-[#35452E] transition-colors hover:bg-[#FFF9EB]">
+            <a routerLink="/marketplace" class="storybook-panel rounded-full px-3 py-1.5 text-xs font-semibold text-bloom-ink transition-colors hover:bg-bloom-card">
               Marketplace
             </a>
           }
           @if (!auth.isAuthenticated() && !auth.restoringSession()) {
-            <a routerLink="/auth" [queryParams]="{ returnTo: returnTo }" class="rounded-full bg-[#35452E] px-3 py-1.5 text-xs font-semibold text-[#FFF5DF] shadow">
+            <a routerLink="/auth" [queryParams]="{ returnTo: returnTo }" class="rounded-full bg-bloom-inverse px-3 py-1.5 text-xs font-semibold text-bloom-on-accent shadow">
               Sign in
             </a>
           }
@@ -296,7 +298,7 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
           }
         }
         @if (gardenError()) {
-          <p role="alert" class="storybook-panel max-w-[min(90vw,28rem)] rounded-xl px-4 py-2 text-xs text-[#7B2E43]">
+          <p role="alert" class="storybook-panel max-w-[min(90vw,28rem)] rounded-xl px-4 py-2 text-xs text-bloom-danger">
             {{ gardenError() }}
             <button type="button" (click)="refreshGarden()" class="ml-2 font-semibold underline">Retry</button>
           </p>
@@ -316,14 +318,14 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
       }
 
       @if (animalMode(); as mode) {
-        <section aria-label="Animals" class="storybook-panel absolute bottom-4 left-1/2 z-50 max-h-[45dvh] w-[min(92vw,22rem)] -translate-x-1/2 overflow-y-auto rounded-2xl p-4 text-sm text-[#35452E]">
+        <section aria-label="Animals" class="storybook-panel absolute bottom-4 left-1/2 z-50 max-h-[45dvh] w-[min(92vw,22rem)] -translate-x-1/2 overflow-y-auto rounded-2xl p-4 text-sm text-bloom-ink">
           <div class="flex items-center justify-between gap-3">
             <h2 class="font-display text-lg font-semibold">Animals</h2>
             <button type="button" class="underline" (click)="clearSelection()">Close</button>
           </div>
           @if (mode === 'inventory') {
             @for (animal of economy.snapshot()?.animals ?? []; track animal.id) {
-              <button type="button" class="mt-2 flex w-full items-center gap-3 rounded-xl bg-[#fff9eb] p-2 text-left"
+              <button type="button" class="mt-2 flex w-full items-center gap-3 rounded-xl bg-bloom-card p-2 text-left"
                 (click)="chooseAnimal(animal, 'place')">
                 <app-animal-sprite [species]="animal.itemId" class="h-12 w-12" />
                 <span class="break-all">{{ animal.customName || animal.name }} · #{{ animal.id }}</span>
@@ -348,7 +350,7 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
               } @else {
                 <form class="my-3 flex gap-2" (submit)="$event.preventDefault(); saveAnimal('rename', animalName.value)">
                   <input #animalName [value]="animal.customName || animal.name" aria-label="Animal name"
-                    maxlength="40" required class="min-w-0 flex-1 rounded-lg border border-[#718f43] bg-white px-2" />
+                    maxlength="40" required class="min-w-0 flex-1 rounded-lg border border-bloom-moss bg-bloom-white-surface px-2" />
                   <button type="submit" class="storybook-btn-primary rounded-full px-3 py-2" [disabled]="savingGarden()">Rename</button>
                 </form>
                 <div class="flex flex-wrap gap-3">
@@ -396,18 +398,18 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
         >
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <div class="h-9 w-9 rounded-lg border border-[#35452E]/15 bg-[#FFFDF8] p-0.5">
+              <div class="h-9 w-9 rounded-lg border border-bloom-ink/15 bg-bloom-paper p-0.5">
                 <app-iso-plant-svg [plantId]="selObj.plantId" [sway]="false" sizeClass="h-full w-full" />
               </div>
               <div>
-                <h3 class="font-display text-sm font-semibold text-[#35452E]">
+                <h3 class="font-display text-sm font-semibold text-bloom-ink">
                   {{ plantName(selObj.plantId) }}
                 </h3>
-                <p class="font-mono-num text-[10px] text-[#5A6B4F]">
+                <p class="font-mono-num text-[10px] text-bloom-ink-soft">
                   Row {{ selObj.row }} · Col {{ selObj.col }}
                 </p>
                 @if (selObj.contributorName) {
-                  <p class="mt-0.5 text-[11px] font-medium text-[#49634D]">
+                  <p class="mt-0.5 text-[11px] font-medium text-bloom-forest">
                     Planted by {{ selObj.contributorName }}
                   </p>
                 }
@@ -417,30 +419,30 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
               type="button"
               (click)="selectedObjectId.set(null); confirmRemoveId.set(null)"
               aria-label="Close plant actions"
-              class="flex h-6 w-6 items-center justify-center rounded-full text-[#5A6B4F] hover:bg-[#35452E]/10"
+              class="flex h-6 w-6 items-center justify-center rounded-full text-bloom-ink-soft hover:bg-bloom-inverse/10"
             >
               <mat-icon class="!h-[15px] !w-[15px] !text-[15px]">close</mat-icon>
             </button>
           </div>
 
           @if (!editable()) {
-            <p class="mt-3 text-xs text-[#5A6B4F]">Read-only visit</p>
+            <p class="mt-3 text-xs text-bloom-ink-soft">Read-only visit</p>
           } @else if (!canMoveObject(selObj) && !canRemoveObject(selObj)) {
-            <p class="mt-3 text-xs text-[#5A6B4F]">
+            <p class="mt-3 text-xs text-bloom-ink-soft">
               Only {{ selObj.contributorName || 'the person who planted this' }} can remove this item.
             </p>
           } @else {
             @if (confirmRemoveId() === selObj.id && canRemoveObject(selObj)) {
-              <p class="mt-2.5 rounded-xl border border-[#8F3147]/20 bg-[#F9E3EB] px-2.5 py-2 text-[11px] text-[#6F2C45]">
+              <p class="mt-2.5 rounded-xl border border-bloom-danger-strong/20 bg-bloom-rose-surface px-2.5 py-2 text-[11px] text-bloom-danger-detail">
                 Return this {{ plantName(selObj.plantId) }} to your inventory?
               </p>
               <div class="mt-2 flex items-center gap-1.5">
                 <button type="button" (click)="executeRemove(selObj)"
-                  class="flex-1 rounded-full bg-[#8F3147] py-1.5 text-xs font-semibold text-[#FFF5DF] hover:bg-[#732638]">
+                  class="flex-1 rounded-full bg-bloom-danger-fill py-1.5 text-xs font-semibold text-bloom-on-accent hover:bg-bloom-danger-hover">
                   Confirm Return
                 </button>
                 <button type="button" (click)="confirmRemoveId.set(null)"
-                  class="rounded-full border border-[#35452E]/22 bg-[#F4E7CA] px-3 py-1.5 text-xs font-semibold text-[#35452E]">
+                  class="rounded-full border border-bloom-ink/22 bg-bloom-parchment px-3 py-1.5 text-xs font-semibold text-bloom-ink">
                   Cancel
                 </button>
               </div>
@@ -455,14 +457,14 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
                 }
                 @if (canRemoveObject(selObj)) {
                   <button type="button" (click)="confirmRemoveId.set(selObj.id)"
-                    class="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-[#8F3147]/30 bg-[#F9E3EB] py-1.5 text-xs font-semibold text-[#8F3147] hover:bg-[#F3D1DE]">
+                    class="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-bloom-danger-strong/30 bg-bloom-rose-surface py-1.5 text-xs font-semibold text-bloom-danger-strong hover:bg-bloom-rose-hover">
                     <mat-icon class="!h-[14px] !w-[14px] !text-[14px]">inventory_2</mat-icon>
                     Remove
                   </button>
                 }
               </div>
               @if (!canRemoveObject(selObj)) {
-                <p class="mt-2 text-[11px] text-[#5A6B4F]">
+                <p class="mt-2 text-[11px] text-bloom-ink-soft">
                   Only {{ selObj.contributorName || 'the person who planted this' }} can remove this item.
                 </p>
               }
@@ -479,25 +481,26 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
           aria-modal="false"
           aria-label="Garden settings"
         >
-          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#35452E]/15">
-            <h3 class="font-display text-sm font-semibold text-[#35452E]">Garden Settings</h3>
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-bloom-ink/15">
+            <h3 class="font-display text-sm font-semibold text-bloom-ink">Garden Settings</h3>
             <button
               type="button"
               (click)="settingsOpen.set(false)"
               aria-label="Close settings"
-              class="flex h-7 w-7 items-center justify-center rounded-full text-[#5A6B4F] hover:bg-[#35452E]/10"
+              class="flex h-7 w-7 items-center justify-center rounded-full text-bloom-ink-soft hover:bg-bloom-inverse/10"
             >
               <mat-icon class="!h-[16px] !w-[16px] !text-[16px]">close</mat-icon>
             </button>
           </div>
           <div class="mt-3 space-y-3 text-xs">
+            <app-theme-selector />
             <button
               type="button"
               (click)="showTerrainGrid.set(!showTerrainGrid())"
-              class="flex w-full items-center justify-between rounded-xl border border-[#35452E]/18 bg-[#FFFDF8] px-3 py-2 font-medium text-[#35452E]"
+              class="flex w-full items-center justify-between rounded-xl border border-bloom-ink/18 bg-bloom-paper px-3 py-2 font-medium text-bloom-ink"
             >
               <span>Show terrain grid</span>
-              <span class="font-mono-num text-[11px] font-semibold text-[#718F43]">
+              <span class="font-mono-num text-[11px] font-semibold text-bloom-moss">
                 {{ showTerrainGrid() ? 'ON' : 'OFF' }}
               </span>
             </button>
@@ -506,16 +509,16 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
               type="button"
               (click)="refreshGarden()"
               [disabled]="loadingGarden()"
-              class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#35452E]/18 bg-[#FFFDF8] px-3 py-2 font-semibold text-[#35452E] disabled:opacity-60"
+              class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-bloom-ink/18 bg-bloom-paper px-3 py-2 font-semibold text-bloom-ink disabled:opacity-60"
             >
               <mat-icon class="!h-[15px] !w-[15px] !text-[15px]">sync</mat-icon>
               {{ loadingGarden() ? 'Syncing…' : 'Sync garden' }}
             </button>
 
-            <p class="text-[10px] leading-relaxed text-[#5A6B4F]">
+            <p class="text-[10px] leading-relaxed text-bloom-ink-soft">
               Garden layout and inventory are synced to your BloomTime account.
             </p>
-            <p class="text-[10px] leading-relaxed text-[#5A6B4F]">
+            <p class="text-[10px] leading-relaxed text-bloom-ink-soft">
               Shortcuts: Wheel zoom · Space+drag pan · Right-click cancel · Esc exit · Del return plant.
             </p>
           </div>
@@ -528,7 +531,7 @@ import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
           <div
             role="status"
             aria-live="polite"
-            class="rounded-full border border-[#FFF5DF]/25 bg-[#35452E]/94 px-3.5 py-1 text-[11px] font-medium text-[#FFF5DF] shadow-md"
+            class="rounded-full border border-bloom-cream/25 bg-bloom-inverse/94 px-3.5 py-1 text-[11px] font-medium text-bloom-on-accent shadow-md"
           >
             {{ statusBanner() }}
           </div>

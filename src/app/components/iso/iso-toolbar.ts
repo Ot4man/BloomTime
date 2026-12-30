@@ -1,22 +1,24 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { ThemeToggle } from '../theme-controls';
 
 export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
 
 @Component({
   selector: 'app-iso-toolbar',
-  imports: [RouterLink, MatIconModule],
+  imports: [RouterLink, MatIconModule, ThemeToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="storybook-panel flex flex-wrap items-center justify-center gap-1 rounded-full px-2.5 py-1.5">
+      <app-theme-toggle />
       <!-- Core Editing Modes -->
       <button
         type="button"
         (click)="modeChange.emit('SELECT')"
         title="Select & pan"
         class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-        [class]="mode() === 'SELECT' ? 'bg-[#718F43] text-[#FFF5DF] border border-[#35452E]/35 shadow-xs' : 'text-[#35452E] hover:bg-[#F4E7CA]'"
+        [class]="mode() === 'SELECT' ? 'bg-bloom-moss text-bloom-on-accent border border-bloom-ink/35 shadow-xs' : 'text-bloom-ink hover:bg-bloom-parchment'"
       >
         <mat-icon class="!h-[16px] !w-[16px] !text-[16px]">near_me</mat-icon>
         <span class="hidden sm:inline">Select</span>
@@ -28,7 +30,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         (click)="modeChange.emit('PLANT')"
         title="Plant flowers"
         class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-        [class]="mode() === 'PLANT' ? 'bg-[#718F43] text-[#FFF5DF] border border-[#35452E]/35 shadow-xs' : 'text-[#35452E] hover:bg-[#F4E7CA]'"
+        [class]="mode() === 'PLANT' ? 'bg-bloom-moss text-bloom-on-accent border border-bloom-ink/35 shadow-xs' : 'text-bloom-ink hover:bg-bloom-parchment'"
       >
         <mat-icon class="!h-[16px] !w-[16px] !text-[16px]">local_florist</mat-icon>
         <span class="hidden sm:inline">Plant</span>
@@ -39,7 +41,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         (click)="modeChange.emit('MOVE')"
         title="Move planted object"
         class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-        [class]="mode() === 'MOVE' ? 'bg-[#718F43] text-[#FFF5DF] border border-[#35452E]/35 shadow-xs' : 'text-[#35452E] hover:bg-[#F4E7CA]'"
+        [class]="mode() === 'MOVE' ? 'bg-bloom-moss text-bloom-on-accent border border-bloom-ink/35 shadow-xs' : 'text-bloom-ink hover:bg-bloom-parchment'"
       >
         <mat-icon class="!h-[16px] !w-[16px] !text-[16px]">open_with</mat-icon>
         <span class="hidden sm:inline">Move</span>
@@ -50,22 +52,22 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         (click)="modeChange.emit('REMOVE')"
         title="Remove plant back to inventory"
         class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-        [class]="mode() === 'REMOVE' ? 'bg-[#9E4554] text-[#FFF5DF] border border-[#35452E]/35' : 'text-[#35452E] hover:bg-[#F3B8CB]/55'"
+        [class]="mode() === 'REMOVE' ? 'bg-bloom-remove-fill text-bloom-on-accent border border-bloom-ink/35' : 'text-bloom-ink hover:bg-bloom-blossom/55'"
       >
         <mat-icon class="!h-[16px] !w-[16px] !text-[16px]">inventory_2</mat-icon>
         <span class="hidden sm:inline">Remove</span>
       </button>
 
-      <div class="mx-0.5 hidden h-5 w-px bg-[#35452E]/18 sm:block"></div>
+      <div class="mx-0.5 hidden h-5 w-px bg-bloom-inverse/18 sm:block"></div>
 
       <!-- Quick Drawer Shortcuts -->
       <button
         type="button"
         (click)="openCatalog.emit('FLOWER')"
         title="Open flower inventory"
-        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#35452E] hover:bg-[#F4E7CA]"
+        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-bloom-ink hover:bg-bloom-parchment"
       >
-        <mat-icon class="!h-[16px] !w-[16px] !text-[16px] text-[#718F43]">yard</mat-icon>
+        <mat-icon class="!h-[16px] !w-[16px] !text-[16px] text-bloom-moss">yard</mat-icon>
         <span class="hidden md:inline">Inventory</span>
       </button>
 
@@ -73,9 +75,9 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         type="button"
         (click)="openCatalog.emit('TREE')"
         title="View trees"
-        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#35452E] hover:bg-[#F4E7CA]"
+        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-bloom-ink hover:bg-bloom-parchment"
       >
-        <mat-icon class="!h-[16px] !w-[16px] !text-[16px] text-[#49634D]">park</mat-icon>
+        <mat-icon class="!h-[16px] !w-[16px] !text-[16px] text-bloom-forest">park</mat-icon>
         <span class="hidden md:inline">Trees</span>
       </button>
 
@@ -83,32 +85,32 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         type="button"
         (click)="openCatalog.emit('DECORATION')"
         title="Decorations"
-        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#35452E] hover:bg-[#F4E7CA]"
+        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-bloom-ink hover:bg-bloom-parchment"
       >
-        <mat-icon class="!h-[16px] !w-[16px] !text-[16px] text-[#927052]">deck</mat-icon>
+        <mat-icon class="!h-[16px] !w-[16px] !text-[16px] text-bloom-earth">deck</mat-icon>
         <span class="hidden md:inline">Decor</span>
       </button>
 
       }
-      <div class="mx-0.5 h-5 w-px bg-[#35452E]/18"></div>
+      <div class="mx-0.5 h-5 w-px bg-bloom-inverse/18"></div>
 
       <!-- Camera Controls -->
       <button
         type="button"
         (click)="zoomOut.emit()"
         aria-label="Zoom out"
-        class="flex h-8 w-8 items-center justify-center rounded-full text-[#35452E] hover:bg-[#F4E7CA]"
+        class="flex h-8 w-8 items-center justify-center rounded-full text-bloom-ink hover:bg-bloom-parchment"
       >
         <mat-icon class="!h-[17px] !w-[17px] !text-[17px]">remove</mat-icon>
       </button>
-      <span class="font-mono-num min-w-[38px] text-center text-[11px] font-medium text-[#35452E]">
+      <span class="font-mono-num min-w-[38px] text-center text-[11px] font-medium text-bloom-ink">
         {{ zoomPct() }}%
       </span>
       <button
         type="button"
         (click)="zoomIn.emit()"
         aria-label="Zoom in"
-        class="flex h-8 w-8 items-center justify-center rounded-full text-[#35452E] hover:bg-[#F4E7CA]"
+        class="flex h-8 w-8 items-center justify-center rounded-full text-bloom-ink hover:bg-bloom-parchment"
       >
         <mat-icon class="!h-[17px] !w-[17px] !text-[17px]">add</mat-icon>
       </button>
@@ -117,7 +119,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         (click)="resetCamera.emit()"
         aria-label="Reset camera"
         title="Reset camera"
-        class="flex h-8 w-8 items-center justify-center rounded-full text-[#35452E] hover:bg-[#F4E7CA]"
+        class="flex h-8 w-8 items-center justify-center rounded-full text-bloom-ink hover:bg-bloom-parchment"
       >
         <mat-icon class="!h-[17px] !w-[17px] !text-[17px]">center_focus_strong</mat-icon>
       </button>
@@ -125,7 +127,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         type="button"
         (click)="toggleFullscreen.emit()"
         [attr.aria-label]="isFullscreen() ? 'Exit fullscreen' : 'Enter fullscreen'"
-        class="flex h-8 w-8 items-center justify-center rounded-full text-[#35452E] hover:bg-[#F4E7CA]"
+        class="flex h-8 w-8 items-center justify-center rounded-full text-bloom-ink hover:bg-bloom-parchment"
       >
         <mat-icon class="!h-[17px] !w-[17px] !text-[17px]">
           {{ isFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}
@@ -133,13 +135,13 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
       </button>
 
       @if (editable()) {
-      <div class="mx-0.5 hidden h-5 w-px bg-[#35452E]/18 sm:block"></div>
+      <div class="mx-0.5 hidden h-5 w-px bg-bloom-inverse/18 sm:block"></div>
 
       <a
         routerLink="/stats"
         aria-label="Statistics"
         title="Statistics"
-        class="hidden h-8 w-8 items-center justify-center rounded-full text-[#35452E] hover:bg-[#F4E7CA] sm:flex"
+        class="hidden h-8 w-8 items-center justify-center rounded-full text-bloom-ink hover:bg-bloom-parchment sm:flex"
       >
         <mat-icon class="!h-[17px] !w-[17px] !text-[17px]">bar_chart</mat-icon>
       </a>
@@ -149,7 +151,7 @@ export type GardenToolMode = 'SELECT' | 'PLANT' | 'MOVE' | 'REMOVE';
         (click)="openSettings.emit()"
         aria-label="Settings"
         title="Settings"
-        class="flex h-8 w-8 items-center justify-center rounded-full text-[#35452E] hover:bg-[#F4E7CA]"
+        class="flex h-8 w-8 items-center justify-center rounded-full text-bloom-ink hover:bg-bloom-parchment"
       >
         <mat-icon class="!h-[17px] !w-[17px] !text-[17px]">settings</mat-icon>
       </button>

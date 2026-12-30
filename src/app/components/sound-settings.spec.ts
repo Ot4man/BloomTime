@@ -16,7 +16,7 @@ it('offers accessible controls for enabled state, volume and preview', () => {
   const root: HTMLElement = fixture.nativeElement;
   const enabled = root.querySelector<HTMLInputElement>('input[type=checkbox]')!;
   const volume = root.querySelector<HTMLInputElement>('input[type=range]')!;
-  const button = root.querySelector('button')!;
+  const button = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Preview gentle bell'))!;
   expect(enabled.checked).toBe(true);
   volume.value = '30';
   volume.dispatchEvent(new Event('input'));

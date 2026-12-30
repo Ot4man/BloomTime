@@ -85,7 +85,7 @@ describe('Account pages', () => {
     const bio = root.querySelector<HTMLTextAreaElement>('[formControlName="biography"]')!;
     bio.value = 'Growing lavender';
     bio.dispatchEvent(new Event('input'));
-    expect(root.querySelectorAll('fieldset button')).toHaveLength(12);
+    expect(root.querySelectorAll('dialog[aria-label="Edit Profile"] fieldset button')).toHaveLength(12);
     root.querySelector<HTMLButtonElement>('[aria-label="fox"]')!.click();
     auth.get.mockResolvedValueOnce({ ...profile, username: 'alice_rose', avatar: 'fox',
       displayName: 'Alice Rose', biography: 'Growing lavender', planted: 4 });

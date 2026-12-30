@@ -12,14 +12,14 @@ import { MatIconModule } from '@angular/material/icon';
     <div class="storybook-panel w-[248px] rounded-2xl p-3">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <p class="font-mono-num text-[11px] font-semibold text-[#35452E]">{{ collapsed() && store.activeSession() ? store.countdown() : clockText() }}</p>
-          <p class="text-[10px] text-[#5A6B4F]">{{ collapsed() && store.activeSession() ? statusLabel() : dateText() }}</p>
+          <p class="font-mono-num text-[11px] font-semibold text-bloom-ink">{{ collapsed() && store.activeSession() ? store.countdown() : clockText() }}</p>
+          <p class="text-[10px] text-bloom-ink-soft">{{ collapsed() && store.activeSession() ? statusLabel() : dateText() }}</p>
         </div>
         <button
           type="button"
           (click)="collapsed.set(!collapsed())"
           [attr.aria-label]="collapsed() ? 'Expand focus timer' : 'Collapse focus timer'"
-          class="flex h-6 w-6 items-center justify-center rounded-full text-[#35452E] hover:bg-[#F4E7CA]"
+          class="flex h-6 w-6 items-center justify-center rounded-full text-bloom-ink hover:bg-bloom-parchment"
         >
           <mat-icon class="!h-[16px] !w-[16px] !text-[16px]">
             {{ collapsed() ? 'expand_more' : 'expand_less' }}
@@ -29,10 +29,10 @@ import { MatIconModule } from '@angular/material/icon';
 
       @if (!collapsed()) {
         <div class="mt-2.5 flex items-baseline justify-between gap-2">
-          <span class="font-mono-num text-3xl font-semibold tracking-tight text-[#35452E]">
+          <span class="font-mono-num text-3xl font-semibold tracking-tight text-bloom-ink">
             {{ countdownText() }}
           </span>
-          <span class="text-[10px] font-semibold text-[#718F43]">
+          <span class="text-[10px] font-semibold text-bloom-moss">
             {{ statusLabel() }}
           </span>
         </div>
@@ -47,8 +47,8 @@ import { MatIconModule } from '@angular/material/icon';
               class="rounded-full py-1 text-[11px] font-medium transition-colors disabled:opacity-50"
               [class]="
                 durationMinutes() === d
-                  ? 'bg-[#718F43] text-[#FFF5DF] border border-[#35452E]/35'
-                  : 'bg-[#F4E7CA] text-[#35452E] hover:bg-[#EAD9B5]'
+                  ? 'bg-bloom-moss text-bloom-on-accent border border-bloom-ink/35'
+                  : 'bg-bloom-parchment text-bloom-ink hover:bg-bloom-parchment-hover'
               "
             >
               {{ d }} min
@@ -86,7 +86,7 @@ import { MatIconModule } from '@angular/material/icon';
               type="button"
               [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="cancel()"
-              class="inline-flex items-center justify-center rounded-full border border-[#35452E]/25 bg-[#F4E7CA] px-3 py-1.5 text-xs font-medium text-[#35452E] hover:bg-[#EAD9B5]"
+              class="inline-flex items-center justify-center rounded-full border border-bloom-ink/25 bg-bloom-parchment px-3 py-1.5 text-xs font-medium text-bloom-ink hover:bg-bloom-parchment-hover"
             >
               Cancel
             </button>
@@ -104,17 +104,17 @@ import { MatIconModule } from '@angular/material/icon';
               type="button"
               [disabled]="store.changingSession() || store.loadingSessions()"
               (click)="cancel()"
-              class="inline-flex items-center justify-center rounded-full border border-[#35452E]/25 bg-[#F4E7CA] px-3 py-1.5 text-xs font-medium text-[#35452E] hover:bg-[#EAD9B5]"
+              class="inline-flex items-center justify-center rounded-full border border-bloom-ink/25 bg-bloom-parchment px-3 py-1.5 text-xs font-medium text-bloom-ink hover:bg-bloom-parchment-hover"
             >
               Cancel
             </button>
           }
         </div>
-        <p class="mt-2 text-[10px] leading-snug text-[#5A6B4F]">
-          <a routerLink="/focus" class="font-semibold text-[#49634D] underline">Open Focus Timer</a>
+        <p class="mt-2 text-[10px] leading-snug text-bloom-ink-soft">
+          <a routerLink="/focus" class="font-semibold text-bloom-forest underline">Open Focus Timer</a>
         </p>
         @if (store.syncError()) {
-          <p role="alert" class="text-xs text-[#7B2E43]">{{ store.syncError() }}</p>
+          <p role="alert" class="text-xs text-bloom-danger">{{ store.syncError() }}</p>
         }
       }
     </div>

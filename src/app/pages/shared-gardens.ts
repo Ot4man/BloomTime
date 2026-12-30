@@ -21,24 +21,24 @@ interface GardenPreview {
   imports: [FormsModule, RouterLink, IsoPlantSvg],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="mx-auto max-w-5xl px-6 py-10 text-[#35452E]">
+    <section class="mx-auto max-w-5xl px-6 py-10 text-bloom-ink">
       <h1 class="font-display text-4xl font-semibold">Discover gardens</h1>
 
       @if (!auth.isAuthenticated()) {
-        <p class="mt-6 rounded-xl bg-[#F4E7CA] p-4 text-sm">
+        <p class="mt-6 rounded-xl bg-bloom-parchment p-4 text-sm">
           Sign in to visit personal gardens or join a community garden.
           <a routerLink="/auth" [queryParams]="{ returnTo }" class="font-semibold underline">Sign in</a>
         </p>
       } @else {
         @if (error()) {
-          <p role="alert" class="mt-5 text-sm text-[#7B2E43]">{{ error() }}</p>
+          <p role="alert" class="mt-5 text-sm text-bloom-danger">{{ error() }}</p>
         }
         <div class="mt-7 flex items-center justify-between gap-4">
           <h2 class="font-display text-2xl font-semibold">Personal gardens</h2>
           <button type="button" (click)="refreshPersonal()" [disabled]="personalLoading()" class="text-sm underline">Refresh</button>
         </div>
         @if (personalError()) {
-          <p role="alert" class="mt-3 text-sm text-[#7B2E43]">{{ personalError() }}</p>
+          <p role="alert" class="mt-3 text-sm text-bloom-danger">{{ personalError() }}</p>
         } @else if (personalLoading()) {
           <p role="status" class="mt-3 text-sm">Loading personal gardens…</p>
         } @else if (!personalGardens().length) {
@@ -47,7 +47,7 @@ interface GardenPreview {
         <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           @for (garden of visibleGardens(); track garden.id) {
             <li class="storybook-panel rounded-2xl p-4">
-              <div class="relative aspect-[1376/768] overflow-hidden rounded-xl bg-[#E4EAC8]" aria-hidden="true">
+              <div class="relative aspect-[1376/768] overflow-hidden rounded-xl bg-bloom-meadow-tint" aria-hidden="true">
                 <img [src]="personalImagePath" alt="" class="absolute inset-0 h-full w-full" loading="lazy" />
                 @for (plant of previews().get(garden.id) ?? []; track plant.id) {
                   <app-iso-plant-svg class="absolute -translate-x-1/2 -translate-y-[92%] aspect-[80/96]"
@@ -58,7 +58,7 @@ interface GardenPreview {
               <div class="mt-3 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <h3 class="font-display break-words text-lg font-semibold">{{ garden.ownerName }}</h3>
-                  <p class="text-xs text-[#5A6B4F]">
+                  <p class="text-xs text-bloom-ink-soft">
                     @if (previews().get(garden.id); as plants) {
                       {{ plants.length }} planted
                     } @else {
@@ -87,13 +87,13 @@ interface GardenPreview {
             <h2 class="font-display text-xl font-semibold">Create a garden</h2>
             <label class="mt-4 block text-sm font-medium" for="shared-name">Garden name</label>
             <input id="shared-name" name="name" [(ngModel)]="name" maxlength="80" required
-              class="mt-1 w-full rounded-lg border border-[#35452E]/20 bg-white px-3 py-2" />
+              class="mt-1 w-full rounded-lg border border-bloom-ink/20 bg-bloom-white-surface px-3 py-2" />
             <label class="mt-3 block text-sm font-medium" for="shared-description">Description</label>
             <textarea id="shared-description" name="description" [(ngModel)]="description" maxlength="300" required
-              class="mt-1 w-full rounded-lg border border-[#35452E]/20 bg-white px-3 py-2"></textarea>
+              class="mt-1 w-full rounded-lg border border-bloom-ink/20 bg-bloom-white-surface px-3 py-2"></textarea>
             <label class="mt-3 block text-sm font-medium" for="shared-visibility">Visibility</label>
             <select id="shared-visibility" name="visibility" [(ngModel)]="visibility"
-              class="mt-1 w-full rounded-lg border border-[#35452E]/20 bg-white px-3 py-2">
+              class="mt-1 w-full rounded-lg border border-bloom-ink/20 bg-bloom-white-surface px-3 py-2">
               <option value="PUBLIC">Public</option>
               <option value="PRIVATE">Invitation only</option>
             </select>
@@ -106,7 +106,7 @@ interface GardenPreview {
             <h2 class="font-display text-xl font-semibold">Join with an invitation</h2>
             <label class="mt-4 block text-sm font-medium" for="invitation-code">Invitation code</label>
             <input id="invitation-code" name="invitationCode" [(ngModel)]="invitationCode" required
-              class="mt-1 w-full rounded-lg border border-[#35452E]/20 bg-white px-3 py-2" />
+              class="mt-1 w-full rounded-lg border border-bloom-ink/20 bg-bloom-white-surface px-3 py-2" />
             <button type="submit" [disabled]="busy()" class="storybook-btn-primary mt-4 rounded-full px-5 py-2 text-sm disabled:opacity-60">
               Redeem invitation
             </button>
@@ -120,7 +120,7 @@ interface GardenPreview {
         @if (loading()) {
           <p role="status" class="mt-4">Loading gardens…</p>
         } @else if (gardens().length === 0) {
-          <p class="mt-4 text-sm text-[#5A6B4F]">No public or joined gardens are available yet.</p>
+          <p class="mt-4 text-sm text-bloom-ink-soft">No public or joined gardens are available yet.</p>
         } @else {
           <ul class="mt-4 grid gap-4 sm:grid-cols-2">
             @for (garden of gardens(); track garden.id) {
@@ -128,7 +128,7 @@ interface GardenPreview {
                 <div class="flex items-start justify-between gap-4">
                   <div>
                     <h3 class="font-display text-xl font-semibold">{{ garden.name }}</h3>
-                    <p class="mt-1 text-sm text-[#5A6B4F]">{{ garden.description }}</p>
+                    <p class="mt-1 text-sm text-bloom-ink-soft">{{ garden.description }}</p>
                     <p class="mt-2 text-xs">{{ garden.visibility === 'PUBLIC' ? 'Public' : 'Invitation only' }}</p>
                   </div>
                   @if (garden.role) {

@@ -7,6 +7,7 @@ import type { GardenObject, GardenSnapshot } from './core/bloomtime-data.service
 import { gridToScreen, PERSONAL_ISO_BASIS, YOUCODE_ISO_BASIS } from './core/isometric-world';
 import { GardenStore } from './core/garden.store';
 import { TimerSoundService } from './core/timer-sound.service';
+import { ThemeService } from './core/theme.service';
 import { vi } from 'vitest';
 
 describe('App', () => {
@@ -99,6 +100,20 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  it('retains the selected theme and sound service while navigating', async () => {
+    const fixture = await render('/focus');
+    const theme = TestBed.inject(ThemeService);
+    const sound = TestBed.inject(TimerSoundService);
+    theme.setPreference('dark');
+    await TestBed.inject(Router).navigateByUrl('/marketplace');
+    await settle(fixture);
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(TestBed.inject(TimerSoundService)).toBe(sound);
+    expect(fixture.nativeElement.querySelector('app-theme-toggle button').getAttribute('aria-label')).toBe('Switch to light theme');
+    theme.setPreference('system');
+    localStorage.removeItem('bloomtime.theme.v1');
   });
 
   it('keeps completion audio and the message working after leaving the focus page', async () => {

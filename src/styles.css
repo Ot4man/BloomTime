@@ -1,30 +1,5 @@
 @import "tailwindcss";
-
-:root {
-  /* BloomTime Storybook Botanical Palette */
-  --bloom-forest: #49634D;
-  --bloom-moss: #718F43;
-  --bloom-meadow: #A4C765;
-  --bloom-sage: #A8BFA0;
-  --bloom-cream: #FFF5DF;
-  --bloom-parchment: #F4E7CA;
-  --bloom-blossom: #F3B8CB;
-  --bloom-lavender: #C8B6DF;
-  --bloom-earth: #927052;
-  --bloom-ink: #35452E;
-  --bloom-ink-soft: #5A6B4F;
-  --bloom-line: rgba(53, 69, 46, 0.22);
-  --bloom-shadow: 0 6px 20px rgba(53, 69, 46, 0.12), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
-
-  /* Backwards-compatible aliases */
-  --sage: var(--bloom-sage);
-  --pink: var(--bloom-blossom);
-  --cream: var(--bloom-cream);
-  --lavender: var(--bloom-lavender);
-  --forest: var(--bloom-forest);
-  --ink: var(--bloom-ink);
-  --muted: var(--bloom-ink-soft);
-}
+@import "./theme.css";
 
 html {
   scroll-behavior: smooth;
@@ -48,16 +23,16 @@ body {
 
 /* Hand-painted storybook panel & journal surfaces */
 .storybook-panel {
-  background-color: rgba(255, 245, 223, 0.94);
-  border: 1.5px solid rgba(53, 69, 46, 0.24);
-  box-shadow: 0 6px 18px rgba(53, 69, 46, 0.13), 0 1px 0 rgba(255, 255, 255, 0.65) inset;
+  background-color: var(--bloom-panel);
+  border: 1.5px solid var(--bloom-panel-border);
+  box-shadow: var(--bloom-panel-shadow);
   backdrop-filter: blur(8px);
 }
 
 .storybook-card {
-  background-color: #FFF9EB;
-  border: 1.5px solid rgba(53, 69, 46, 0.18);
-  box-shadow: 0 4px 14px rgba(53, 69, 46, 0.08);
+  background-color: var(--bloom-card);
+  border: 1.5px solid var(--bloom-card-border);
+  box-shadow: var(--bloom-card-shadow);
 }
 
 .storybook-parchment {
@@ -71,14 +46,14 @@ body {
 
 .storybook-btn-primary {
   background-color: var(--bloom-moss);
-  color: #FFF5DF;
-  border: 1.5px solid var(--bloom-ink);
+  color: var(--bloom-on-accent);
+  border: 1.5px solid var(--bloom-button-border);
   box-shadow: 0 2px 0 rgba(53, 69, 46, 0.28);
   transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
 }
 
 .storybook-btn-primary:hover:not(:disabled) {
-  background-color: var(--bloom-forest);
+  background-color: var(--bloom-button-hover);
   transform: translateY(-1px);
 }
 

@@ -11,28 +11,28 @@ import { FlowerSvg } from '../components/flower-svg';
   imports: [ReactiveFormsModule, RouterLink, MatIconModule, FlowerSvg],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mx-auto grid max-w-5xl gap-10 px-6 py-12 text-[#35452E] lg:grid-cols-2 lg:items-center">
+    <div class="mx-auto grid max-w-5xl gap-10 px-6 py-12 text-bloom-ink lg:grid-cols-2 lg:items-center">
       <!-- Botanical Welcome Side -->
-      <div class="storybook-parchment hidden lg:flex flex-col items-start rounded-[2rem] border-2 border-[#35452E]/18 p-10">
+      <div class="storybook-parchment hidden lg:flex flex-col items-start rounded-[2rem] border-2 border-bloom-ink/18 p-10">
         <app-flower-svg slug="rose" [stage]="5" sizeClass="w-36 h-36" />
-        <h2 class="font-display mt-4 text-3xl font-semibold leading-tight text-[#35452E]">
+        <h2 class="font-display mt-4 text-3xl font-semibold leading-tight text-bloom-ink">
           Your personal garden, always growing with you.
         </h2>
-        <p class="mt-3 text-sm leading-relaxed text-[#5A6B4F]">
+        <p class="mt-3 text-sm leading-relaxed text-bloom-ink-soft">
           Create an account to save every flower you bloom, track focused minutes across the week,
           and keep your progress private to your account.
         </p>
-        <ul class="mt-6 space-y-2.5 text-sm text-[#49634D]">
+        <ul class="mt-6 space-y-2.5 text-sm text-bloom-forest">
           <li class="flex items-center gap-2">
-            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#718F43]">check_circle</mat-icon>
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-bloom-moss">check_circle</mat-icon>
             Save completed flowers to your garden
           </li>
           <li class="flex items-center gap-2">
-            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#718F43]">check_circle</mat-icon>
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-bloom-moss">check_circle</mat-icon>
             Track daily and weekly focus progress
           </li>
           <li class="flex items-center gap-2">
-            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#718F43]">check_circle</mat-icon>
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-bloom-moss">check_circle</mat-icon>
             Private accounts protected by hashed passwords
           </li>
         </ul>
@@ -40,11 +40,11 @@ import { FlowerSvg } from '../components/flower-svg';
 
       <!-- Account Form Card -->
       <div class="storybook-panel mx-auto w-full max-w-md rounded-[2rem] p-8">
-        <p class="text-sm font-semibold text-[#718F43]">BloomTime Account</p>
-        <h1 class="font-display mt-1 text-3xl font-semibold text-[#35452E]">
+        <p class="text-sm font-semibold text-bloom-moss">BloomTime Account</p>
+        <h1 class="font-display mt-1 text-3xl font-semibold text-bloom-ink">
           {{ mode() === 'register' ? 'Create your account' : 'Sign in' }}
         </h1>
-        <p class="mt-2 text-sm text-[#5A6B4F]">
+        <p class="mt-2 text-sm text-bloom-ink-soft">
           {{
             mode() === 'register'
               ? 'Start planting flowers and tracking your personal focus progress.'
@@ -53,14 +53,14 @@ import { FlowerSvg } from '../components/flower-svg';
         </p>
 
         <!-- Mode Toggle -->
-        <div class="mt-6 flex rounded-full border border-[#35452E]/16 bg-[#F4E7CA] p-1">
+        <div class="mt-6 flex rounded-full border border-bloom-ink/16 bg-bloom-parchment p-1">
           <button
             type="button"
             (click)="setMode('register')"
             class="flex-1 rounded-full py-2 text-sm font-semibold transition-colors"
-            [class.bg-[#718F43]]="mode() === 'register'"
-            [class.text-[#FFF5DF]]="mode() === 'register'"
-            [class.text-[#5A6B4F]]="mode() !== 'register'"
+            [class.bg-bloom-moss]="mode() === 'register'"
+            [class.text-bloom-on-accent]="mode() === 'register'"
+            [class.text-bloom-ink-soft]="mode() !== 'register'"
           >
             Create Account
           </button>
@@ -68,9 +68,9 @@ import { FlowerSvg } from '../components/flower-svg';
             type="button"
             (click)="setMode('login')"
             class="flex-1 rounded-full py-2 text-sm font-semibold transition-colors"
-            [class.bg-[#718F43]]="mode() === 'login'"
-            [class.text-[#FFF5DF]]="mode() === 'login'"
-            [class.text-[#5A6B4F]]="mode() !== 'login'"
+            [class.bg-bloom-moss]="mode() === 'login'"
+            [class.text-bloom-on-accent]="mode() === 'login'"
+            [class.text-bloom-ink-soft]="mode() !== 'login'"
           >
             Sign In
           </button>
@@ -79,7 +79,7 @@ import { FlowerSvg } from '../components/flower-svg';
         <form [formGroup]="form" (ngSubmit)="submit()" class="mt-6 space-y-4">
           @if (mode() === 'register') {
             <div>
-              <label for="displayName" class="block text-sm font-semibold text-[#35452E]">
+              <label for="displayName" class="block text-sm font-semibold text-bloom-ink">
                 Display name
               </label>
               <input
@@ -88,13 +88,13 @@ import { FlowerSvg } from '../components/flower-svg';
                 formControlName="displayName"
                 autocomplete="name"
                 placeholder="Salma Benali"
-                class="mt-1.5 w-full rounded-xl border border-[#35452E]/22 bg-[#FFFDF8] px-4 py-2.5 text-sm text-[#35452E] outline-none focus:border-[#718F43]"
+                class="mt-1.5 w-full rounded-xl border border-bloom-ink/22 bg-bloom-paper px-4 py-2.5 text-sm text-bloom-ink outline-none focus:border-bloom-moss"
               />
             </div>
           }
 
           <div>
-            <label for="email" class="block text-sm font-semibold text-[#35452E]">
+            <label for="email" class="block text-sm font-semibold text-bloom-ink">
               Email address
             </label>
             <input
@@ -103,12 +103,12 @@ import { FlowerSvg } from '../components/flower-svg';
               formControlName="email"
               autocomplete="email"
               placeholder="you@example.com"
-              class="mt-1.5 w-full rounded-xl border border-[#35452E]/22 bg-[#FFFDF8] px-4 py-2.5 text-sm text-[#35452E] outline-none focus:border-[#718F43]"
+              class="mt-1.5 w-full rounded-xl border border-bloom-ink/22 bg-bloom-paper px-4 py-2.5 text-sm text-bloom-ink outline-none focus:border-bloom-moss"
             />
           </div>
 
           <div>
-            <label for="password" class="block text-sm font-semibold text-[#35452E]">
+            <label for="password" class="block text-sm font-semibold text-bloom-ink">
               Password
             </label>
             <div class="relative mt-1.5">
@@ -118,13 +118,13 @@ import { FlowerSvg } from '../components/flower-svg';
                 formControlName="password"
                 [attr.autocomplete]="mode() === 'register' ? 'new-password' : 'current-password'"
                 placeholder="At least 8 characters"
-                class="w-full rounded-xl border border-[#35452E]/22 bg-[#FFFDF8] px-4 py-2.5 pr-11 text-sm text-[#35452E] outline-none focus:border-[#718F43]"
+                class="w-full rounded-xl border border-bloom-ink/22 bg-bloom-paper px-4 py-2.5 pr-11 text-sm text-bloom-ink outline-none focus:border-bloom-moss"
               />
               <button
                 type="button"
                 (click)="showPassword.set(!showPassword())"
                 [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-                class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5A6B4F] hover:text-[#35452E]"
+                class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-full text-bloom-ink-soft hover:text-bloom-ink"
               >
                 <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">
                   {{ showPassword() ? 'visibility_off' : 'visibility' }}
@@ -136,7 +136,7 @@ import { FlowerSvg } from '../components/flower-svg';
           @if (errorMessage()) {
             <p
               role="alert"
-              class="rounded-xl bg-[#F3B8CB]/55 px-4 py-2.5 text-sm text-[#58263A]"
+              class="rounded-xl bg-bloom-blossom/55 px-4 py-2.5 text-sm text-bloom-danger-ink"
             >
               {{ errorMessage() }}
             </p>
@@ -160,12 +160,12 @@ import { FlowerSvg } from '../components/flower-svg';
           </button>
         </form>
 
-        <p class="mt-6 text-center text-xs text-[#5A6B4F]">
+        <p class="mt-6 text-center text-xs text-bloom-ink-soft">
           Your account, focus sessions, and garden progress are saved securely to your BloomTime account.
         </p>
 
         <div class="mt-4 text-center">
-          <a routerLink="/" class="text-xs font-semibold text-[#49634D] hover:underline">
+          <a routerLink="/" class="text-xs font-semibold text-bloom-forest hover:underline">
             Back to home
           </a>
         </div>

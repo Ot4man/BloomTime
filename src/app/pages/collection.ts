@@ -10,19 +10,19 @@ import { FlowerSvg } from '../components/flower-svg';
   imports: [RouterLink, MatIconModule, FlowerSvg],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mx-auto max-w-6xl px-6 py-12 text-[#35452E]">
+    <div class="mx-auto max-w-6xl px-6 py-12 text-bloom-ink">
       <div class="grid gap-8 lg:grid-cols-2 lg:items-center">
         <div>
-          <p class="text-sm font-semibold text-[#718F43]">Botanical field guide</p>
-          <h1 class="font-display mt-1 text-3xl font-semibold text-[#35452E] sm:text-4xl">
+          <p class="text-sm font-semibold text-bloom-moss">Botanical field guide</p>
+          <h1 class="font-display mt-1 text-3xl font-semibold text-bloom-ink sm:text-4xl">
             Flower Collection
           </h1>
-          <p class="mt-3 max-w-lg text-sm leading-relaxed text-[#5A6B4F]">
+          <p class="mt-3 max-w-lg text-sm leading-relaxed text-bloom-ink-soft">
             All five starter varieties are ready to plant. Complete a focus session with any
             flower to record it in your personal bloom journal.
           </p>
         </div>
-        <div class="overflow-hidden rounded-[2rem] border-2 border-[#35452E]/20 bg-[#F4E7CA] shadow-sm">
+        <div class="overflow-hidden rounded-[2rem] border-2 border-bloom-ink/20 bg-bloom-parchment shadow-sm">
           <img
             src="/assets/textures/seed-journal-storybook.jpg"
             alt="Watercolor botanical seed journal with pressed flowers and linen ribbon"
@@ -36,7 +36,7 @@ import { FlowerSvg } from '../components/flower-svg';
         @for (flower of store.flowers(); track flower.id) {
           <div class="storybook-card flex flex-col rounded-[2rem] p-6">
             <div
-              class="flex justify-center rounded-2xl border border-[#35452E]/10 py-4"
+              class="flex justify-center rounded-2xl border border-bloom-ink/10 py-4"
               [style.backgroundColor]="flower.surfaceTint"
             >
               <app-flower-svg
@@ -48,19 +48,19 @@ import { FlowerSvg } from '../components/flower-svg';
             </div>
 
             <div class="mt-4 flex items-baseline justify-between gap-2">
-              <h2 class="font-display text-2xl font-semibold text-[#35452E]">{{ flower.name }}</h2>
-              <span class="font-mono-num text-xs font-semibold text-[#718F43]">
+              <h2 class="font-display text-2xl font-semibold text-bloom-ink">{{ flower.name }}</h2>
+              <span class="font-mono-num text-xs font-semibold text-bloom-moss">
                 {{ grownCount(flower.id) }} grown
               </span>
             </div>
-            <p class="text-xs italic text-[#927052]">{{ flower.latinName }}</p>
-            <p class="mt-2 flex-1 text-sm text-[#5A6B4F]">{{ flower.description }}</p>
+            <p class="text-xs italic text-bloom-earth">{{ flower.latinName }}</p>
+            <p class="mt-2 flex-1 text-sm text-bloom-ink-soft">{{ flower.description }}</p>
 
-            <div class="mt-5 flex items-center justify-between border-t border-[#35452E]/12 pt-4">
+            <div class="mt-5 flex items-center justify-between border-t border-bloom-ink/12 pt-4">
               <button
                 type="button"
                 (click)="openDetails(flower)"
-                class="text-sm font-semibold text-[#49634D] hover:underline"
+                class="text-sm font-semibold text-bloom-forest hover:underline"
               >
                 View growth stages
               </button>
@@ -82,7 +82,7 @@ import { FlowerSvg } from '../components/flower-svg';
             type="button"
             aria-label="Close flower details overlay"
             (click)="closeDetails()"
-            class="absolute inset-0 bg-[#35452E]/45 backdrop-blur-xs"
+            class="absolute inset-0 bg-bloom-overlay/45 backdrop-blur-xs"
           ></button>
           <div
             role="dialog"
@@ -92,8 +92,8 @@ import { FlowerSvg } from '../components/flower-svg';
           >
             <div class="flex items-start justify-between gap-4">
               <div>
-                <p class="text-xs italic text-[#927052]">{{ flower.latinName }}</p>
-                <h2 class="font-display text-3xl font-semibold text-[#35452E]">
+                <p class="text-xs italic text-bloom-earth">{{ flower.latinName }}</p>
+                <h2 class="font-display text-3xl font-semibold text-bloom-ink">
                   {{ flower.name }}
                 </h2>
               </div>
@@ -101,7 +101,7 @@ import { FlowerSvg } from '../components/flower-svg';
                 type="button"
                 (click)="closeDetails()"
                 aria-label="Close flower details"
-                class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#35452E]/20 bg-[#F4E7CA] text-[#35452E] hover:bg-[#FFF5DF]"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-bloom-ink/20 bg-bloom-parchment text-bloom-ink hover:bg-bloom-cream"
               >
                 <mat-icon>close</mat-icon>
               </button>
@@ -120,10 +120,10 @@ import { FlowerSvg } from '../components/flower-svg';
                     type="button"
                     (click)="inspectStage.set(s.index)"
                     class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors"
-                    [class.bg-[#718F43]]="inspectStage() === s.index"
-                    [class.text-[#FFF5DF]]="inspectStage() === s.index"
-                    [class.bg-[#F4E7CA]]="inspectStage() !== s.index"
-                    [class.text-[#5A6B4F]]="inspectStage() !== s.index"
+                    [class.bg-bloom-moss]="inspectStage() === s.index"
+                    [class.text-bloom-on-accent]="inspectStage() === s.index"
+                    [class.bg-bloom-parchment]="inspectStage() !== s.index"
+                    [class.text-bloom-ink-soft]="inspectStage() !== s.index"
                   >
                     {{ s.index }}. {{ s.label }}
                   </button>
@@ -131,7 +131,7 @@ import { FlowerSvg } from '../components/flower-svg';
               </div>
             </div>
 
-            <p class="mt-5 text-sm leading-relaxed text-[#5A6B4F]">
+            <p class="mt-5 text-sm leading-relaxed text-bloom-ink-soft">
               {{ flower.description }} Best paired with: {{ flower.pairing }}.
             </p>
           </div>

@@ -10,36 +10,36 @@ import { computeIsoGardenLevel } from '../../core/isometric-world';
     <div class="storybook-panel w-[224px] rounded-2xl px-3.5 py-2.5">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <p class="text-[10px] font-medium tracking-wide text-[#5A6B4F]">
+          <p class="text-[10px] font-medium tracking-wide text-bloom-ink-soft">
             Lv {{ levelInfo().level }} · {{ levelInfo().title }}
           </p>
-          <p class="font-mono-num text-lg font-semibold leading-tight text-[#35452E]">{{ xp() }} XP</p>
+          <p class="font-mono-num text-lg font-semibold leading-tight text-bloom-ink">{{ xp() }} XP</p>
         </div>
-        <span class="inline-flex items-center gap-1 text-[10px] font-medium text-[#5A6B4F]">
-          <mat-icon class="!h-[12px] !w-[12px] !text-[12px] text-[#718F43]">cloud_done</mat-icon>
+        <span class="inline-flex items-center gap-1 text-[10px] font-medium text-bloom-ink-soft">
+          <mat-icon class="!h-[12px] !w-[12px] !text-[12px] text-bloom-moss">cloud_done</mat-icon>
           Cloud
         </span>
       </div>
 
-      <div class="mt-2 h-2 w-full overflow-hidden rounded-full border border-[#35452E]/15 bg-[#EADDC0]">
+      <div class="mt-2 h-2 w-full overflow-hidden rounded-full border border-bloom-ink/15 bg-bloom-parchment-deep">
         <div
-          class="h-full rounded-full bg-[#718F43] transition-all duration-300"
+          class="h-full rounded-full bg-bloom-moss transition-all duration-300"
           [style.width.%]="levelInfo().progressPct"
         ></div>
       </div>
 
       <div class="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
         <div class="flex items-center justify-between">
-          <span class="text-[#5A6B4F]">Focus</span>
-          <span class="font-mono-num font-semibold text-[#35452E]">{{ focusMinutes() }}m</span>
+          <span class="text-bloom-ink-soft">Focus</span>
+          <span class="font-mono-num font-semibold text-bloom-ink">{{ focusMinutes() }}m</span>
         </div>
         <div class="flex items-center justify-between">
-          <span class="text-[#5A6B4F]">Planted</span>
-          <span class="font-mono-num font-semibold text-[#35452E]">{{ plantedCount() }}</span>
+          <span class="text-bloom-ink-soft">Planted</span>
+          <span class="font-mono-num font-semibold text-bloom-ink">{{ plantedCount() }}</span>
         </div>
       </div>
 
-      <p class="mt-1.5 truncate text-[10px] text-[#5A6B4F]">
+      <p class="mt-1.5 truncate text-[10px] text-bloom-ink-soft">
         {{ saveLabel() }}
       </p>
     </div>

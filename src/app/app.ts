@@ -5,75 +5,77 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { GardenStore } from './core/garden.store';
 import { SoundSettings } from './components/sound-settings';
+import { ThemeToggle } from './components/theme-controls';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconModule, SoundSettings],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconModule, SoundSettings, ThemeToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen flex flex-col bg-[#FFF5DF] text-[#35452E]">
+    <div class="min-h-screen flex flex-col bg-bloom-cream text-bloom-ink">
       @if (!isGardenWorld()) {
-        <header class="sticky top-0 z-30 border-b border-[#35452E]/18 bg-[#FFF5DF]/94 backdrop-blur-sm">
-          <div class="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
+        <header class="sticky top-0 z-30 border-b border-bloom-ink/18 bg-bloom-cream/94 backdrop-blur-sm">
+          <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-4 xl:gap-4">
             <a
               routerLink="/"
-              class="font-display flex items-center gap-2 text-xl font-semibold tracking-tight text-[#35452E] whitespace-nowrap shrink-0"
+              class="font-display flex items-center gap-2 text-xl font-semibold tracking-tight text-bloom-ink whitespace-nowrap shrink-0"
             >
-              <mat-icon class="!text-[20px] !w-5 !h-5 text-[#718F43]">eco</mat-icon>
+              <mat-icon class="!text-[20px] !w-5 !h-5 text-bloom-moss">eco</mat-icon>
               BloomTime
             </a>
 
-            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-[#5A6B4F]">
+            <nav class="hidden xl:flex items-center gap-3 text-sm font-medium text-bloom-ink-soft">
               <a
                 routerLink="/garden"
-                routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2"
-                class="whitespace-nowrap shrink-0 transition-colors hover:text-[#35452E]"
+                routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2"
+                class="whitespace-nowrap shrink-0 transition-colors hover:text-bloom-ink"
               >
                 My Garden
               </a>
               <a
                 routerLink="/select"
-                routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2"
-                class="whitespace-nowrap shrink-0 transition-colors hover:text-[#35452E]"
+                routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2"
+                class="whitespace-nowrap shrink-0 transition-colors hover:text-bloom-ink"
               >
                 Flowers
               </a>
               <a
                 routerLink="/focus"
-                routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2"
-                class="whitespace-nowrap shrink-0 transition-colors hover:text-[#35452E]"
+                routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2"
+                class="whitespace-nowrap shrink-0 transition-colors hover:text-bloom-ink"
               >
                 Focus Timer
               </a>
               <a
                 routerLink="/collection"
-                routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2"
-                class="whitespace-nowrap shrink-0 transition-colors hover:text-[#35452E]"
+                routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2"
+                class="whitespace-nowrap shrink-0 transition-colors hover:text-bloom-ink"
               >
                 Collection
               </a>
               <a
                 routerLink="/stats"
-                routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2"
-                class="whitespace-nowrap shrink-0 transition-colors hover:text-[#35452E]"
+                routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2"
+                class="whitespace-nowrap shrink-0 transition-colors hover:text-bloom-ink"
               >
                 Statistics
               </a>
-              <a routerLink="/marketplace" routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2" class="whitespace-nowrap transition-colors hover:text-[#35452E]">Marketplace</a>
-              <a routerLink="/shared-gardens" routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2" class="whitespace-nowrap transition-colors hover:text-[#35452E]">Shared</a>
-              <a routerLink="/session-history" routerLinkActive="text-[#35452E] underline underline-offset-8 decoration-[#718F43] decoration-2" class="whitespace-nowrap transition-colors hover:text-[#35452E]">History</a>
+              <a routerLink="/marketplace" routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2" class="whitespace-nowrap transition-colors hover:text-bloom-ink">Marketplace</a>
+              <a routerLink="/shared-gardens" routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2" class="whitespace-nowrap transition-colors hover:text-bloom-ink">Shared</a>
+              <a routerLink="/session-history" routerLinkActive="text-bloom-ink underline underline-offset-8 decoration-bloom-moss decoration-2" class="whitespace-nowrap transition-colors hover:text-bloom-ink">History</a>
             </nav>
 
             <div class="flex items-center gap-2 shrink-0">
+              <app-theme-toggle />
               @if (store.isAuthenticated()) {
-                <a routerLink="/profile" class="rounded-full px-2 py-2 text-sm font-semibold hover:bg-[#F4E7CA]">Profile</a>
+                <a routerLink="/profile" class="hidden rounded-full px-2 py-2 text-sm font-semibold hover:bg-bloom-parchment sm:inline-flex">Profile</a>
                 @if (store.currentUser()?.role === 'ADMIN') {
-                  <a routerLink="/admin" class="rounded-full px-2 py-2 text-sm font-semibold hover:bg-[#F4E7CA]">Admin</a>
+                  <a routerLink="/admin" class="hidden rounded-full px-2 py-2 text-sm font-semibold hover:bg-bloom-parchment sm:inline-flex">Admin</a>
                 }
                 <button
                   type="button"
                   (click)="signOut()"
-                  class="inline-flex items-center gap-1.5 rounded-full border border-[#35452E]/25 bg-[#F4E7CA]/60 px-4 py-2 text-sm font-medium text-[#35452E] whitespace-nowrap shrink-0 transition-colors hover:bg-[#F4E7CA]"
+                  class="hidden items-center gap-1.5 rounded-full border border-bloom-ink/25 bg-bloom-parchment/60 px-4 py-2 text-sm font-medium text-bloom-ink whitespace-nowrap shrink-0 transition-colors hover:bg-bloom-parchment sm:inline-flex"
                 >
                   <mat-icon class="!text-[16px] !w-4 !h-4">logout</mat-icon>
                   Sign Out
@@ -81,7 +83,7 @@ import { SoundSettings } from './components/sound-settings';
               } @else {
                 <a
                   routerLink="/auth"
-                  class="storybook-btn-primary rounded-full px-5 py-2 text-sm font-medium whitespace-nowrap shrink-0"
+                  class="storybook-btn-primary hidden rounded-full px-5 py-2 text-sm font-medium whitespace-nowrap shrink-0 sm:inline-flex"
                 >
                   Sign In
                 </a>
@@ -91,7 +93,7 @@ import { SoundSettings } from './components/sound-settings';
                 (click)="toggleMobileMenu()"
                 [attr.aria-expanded]="mobileOpen()"
                 aria-label="Toggle navigation menu"
-                class="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#35452E]/25 text-[#35452E]"
+                class="xl:hidden inline-flex h-10 w-10 items-center justify-center rounded-full border border-bloom-ink/25 text-bloom-ink"
               >
                 <mat-icon>{{ mobileOpen() ? 'close' : 'menu' }}</mat-icon>
               </button>
@@ -99,7 +101,7 @@ import { SoundSettings } from './components/sound-settings';
           </div>
 
           @if (mobileOpen()) {
-            <nav class="md:hidden border-t border-[#35452E]/15 bg-[#F4E7CA] px-6 py-4 flex flex-col gap-3 text-sm font-medium text-[#35452E]">
+            <nav class="xl:hidden border-t border-bloom-ink/15 bg-bloom-parchment px-6 py-4 flex flex-col gap-3 text-sm font-medium text-bloom-ink">
               <a routerLink="/garden" (click)="closeMobileMenu()" class="py-1">My Garden</a>
               <a routerLink="/select" (click)="closeMobileMenu()" class="py-1">Flowers</a>
               <a routerLink="/focus" (click)="closeMobileMenu()" class="py-1">Focus Timer</a>
@@ -123,13 +125,13 @@ import { SoundSettings } from './components/sound-settings';
       }
 
       @if (store.activeSession() && !isGardenWorld() && !isFocusPage()) {
-        <a routerLink="/focus" class="sticky top-0 z-30 self-center rounded-full bg-[#35452E] px-4 py-2 text-sm text-[#FFF5DF] shadow">
+        <a routerLink="/focus" class="sticky top-0 z-30 self-center rounded-full bg-bloom-inverse px-4 py-2 text-sm text-bloom-on-accent shadow">
           {{ store.activeSession()?.status === 'PAUSED' ? 'Paused' : 'Focusing' }}
           <span class="font-mono-num">{{ store.countdown() }}</span>
         </a>
       }
       <dialog #replacementDialog aria-labelledby="replace-title" aria-describedby="replace-description"
-        class="m-auto w-[min(92vw,26rem)] rounded-2xl bg-[#FFF5DF] p-6 text-[#35452E] backdrop:bg-black/40"
+        class="m-auto w-[min(92vw,26rem)] rounded-2xl bg-bloom-cream p-6 text-bloom-ink backdrop:bg-black/40"
         (cancel)="store.replacement.set(null)">
         <h2 id="replace-title" class="font-display text-xl font-semibold">Start a new focus session?</h2>
         <p id="replace-description" class="my-4">
@@ -144,25 +146,25 @@ import { SoundSettings } from './components/sound-settings';
       </dialog>
       <main class="flex-1">
         @if (store.lastCompleted()) {
-          <div role="status" class="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-lg flex-wrap items-center justify-center gap-3 rounded-2xl border border-[#718F43]/40 bg-[#EDF3E0] p-4 text-center text-[#35452E] shadow-lg">
+          <div role="status" class="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-lg flex-wrap items-center justify-center gap-3 rounded-2xl border border-bloom-moss/40 bg-bloom-success p-4 text-center text-bloom-ink shadow-lg">
             <p>Great work! Time to take a break.</p>
-            <button type="button" class="rounded-full border border-[#35452E]/25 px-3 py-1 text-xs"
+            <button type="button" class="rounded-full border border-bloom-ink/25 px-3 py-1 text-xs"
               (click)="store.clearLastCompleted()" aria-label="Dismiss completion message">Dismiss</button>
           </div>
         }
         <router-outlet />
       </main>
-      <app-sound-settings />
+      <app-sound-settings [gardenWorld]="isGardenWorld()" />
 
       @if (!isGardenWorld()) {
-        <footer class="border-t border-[#35452E]/15 bg-[#F4E7CA]/65 py-10">
-          <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-sm text-[#5A6B4F] sm:flex-row">
-            <span class="font-display text-base font-medium text-[#35452E]">BloomTime</span>
+        <footer class="border-t border-bloom-ink/15 bg-bloom-parchment/65 py-10">
+          <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-sm text-bloom-ink-soft sm:flex-row">
+            <span class="font-display text-base font-medium text-bloom-ink">BloomTime</span>
             <p>Grow your focus. Bloom your campus.</p>
             <div class="flex items-center gap-5">
-              <a routerLink="/garden" class="hover:text-[#35452E]">Garden</a>
-              <a routerLink="/focus" class="hover:text-[#35452E]">Focus Timer</a>
-              <a routerLink="/stats" class="hover:text-[#35452E]">Statistics</a>
+              <a routerLink="/garden" class="hover:text-bloom-ink">Garden</a>
+              <a routerLink="/focus" class="hover:text-bloom-ink">Focus Timer</a>
+              <a routerLink="/stats" class="hover:text-bloom-ink">Statistics</a>
             </div>
           </div>
         </footer>
