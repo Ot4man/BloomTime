@@ -1,25 +1,71 @@
 # BloomTime — Your Little Garden of Focus
 
-BloomTime pairs a calm Pomodoro focus timer with an interactive isometric botanical garden powered by **Angular 21** and a **Java 21 Spring Boot** backend (`bloomtime/backend`).
+**Live demo:** https://bloom-time-pi.vercel.app/
 
-## Run Locally
+BloomTime pairs a calm Pomodoro focus timer with an interactive isometric botanical garden: every completed focus session blooms a flower you can collect and revisit. It includes a marketplace and inventory, private and shared gardens, focus-session history, task names and session cancellation.
 
-### 1. Start the Backend (`http://127.0.0.1:8080`)
+## Tech Stack
 
-See [bloomtime/README.md](bloomtime/README.md) for PostgreSQL setup and Spring Boot instructions.
+| Layer | Technology |
+| --- | --- |
+| Frontend | Angular 21, TypeScript, Angular Material, Tailwind CSS, SSR |
+| Backend | Java 21, Spring Boot 3.4, Spring Data JPA, Hibernate |
+| Database | PostgreSQL (Flyway migrations) |
+| Tests | Vitest (frontend), JUnit with H2 in PostgreSQL compatibility mode (backend) |
+| Build | npm / Angular CLI, Maven |
 
-### 2. Start the Angular Frontend (`http://localhost:4200`)
+## Features
+
+- Pomodoro focus timer linked to a growing isometric garden
+- Account-backed gardens: private and shared gardens
+- Flower collection, marketplace and inventory
+- Focus-session history with task names and cancellation
+- Starter flowers seeded on first backend startup (Rose, Sunflower, Tulip, Daisy, Lavender)
+- REST API with Bearer-token authentication
+
+## Getting Started
+
+### Prerequisites
+
+- Java 21 (JDK), Maven 3.9+
+- PostgreSQL 15+
+- Node.js 20+, npm 10+
+
+### 1. Database
+
+```sql
+CREATE USER bloomtime_user WITH ENCRYPTED PASSWORD 'your_secure_password';
+CREATE DATABASE bloomtime OWNER bloomtime_user;
+```
+
+### 2. Backend (`http://localhost:8080`)
+
+```bash
+cd bloomtime/backend
+export DB_URL="jdbc:postgresql://localhost:5432/bloomtime"
+export DB_USERNAME="bloomtime_user"
+export DB_PASSWORD="your_secure_password"
+export CORS_ALLOWED_ORIGINS="http://localhost:4200"
+mvn spring-boot:run
+```
+
+### 3. Frontend (`http://localhost:4200`)
 
 ```bash
 npm install
 npm start
 ```
 
-The dev server proxies `/api` requests to `http://127.0.0.1:8080` via `proxy.conf.json`.
+The Angular dev server proxies `/api` requests to the backend via `proxy.conf.json`.
 
-## Useful Commands
+### Tests
 
-- `npm start` — Run the Angular dev server
-- `npm run build` — Build for production (with SSR)
-- `npm test` — Run unit tests with Vitest
-- `npm run lint` — Run ESLint checks
+```bash
+npm test          # frontend (Vitest)
+cd bloomtime/backend && mvn test   # backend
+```
+
+## Author
+
+**Otman Mellouki** — Full-Stack Developer (Java / Angular), YouCode UM6P
+[GitHub](https://github.com/Ot4man) · [LinkedIn](https://www.linkedin.com/in/mellouki-otman-93bb4b223/) · [Portfolio](https://portfolio.melloukiotmane.workers.dev/)
