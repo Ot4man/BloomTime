@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BloomtimeApiError, BloomtimeApiService } from './bloomtime-api.service';
 import { GardenStore } from './garden.store';
 import type { FocusSession } from './garden-math';
+import { TimerSoundService } from './timer-sound.service';
 
 describe('global focus session', () => {
   const running: FocusSession = {
@@ -17,20 +18,24 @@ describe('global focus session', () => {
     elapsedSeconds: 600,
     serverTime: '2026-12-26T10:10:00Z',
   };
-  const completed = { ...running, status: 'COMPLETED', elapsedSeconds: 1500, startedAt: null };
+  const completed: FocusSession = { ...running, status: 'COMPLETED', elapsedSeconds: 1500, startedAt: null };
   const api = {
     post: vi.fn(),
     patch: vi.fn(),
     get: vi.fn(),
     setAccessToken: vi.fn(),
   };
+  const sound = { complete: vi.fn(), unlock: vi.fn().mockResolvedValue(true) };
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-26T14:10:00Z'));
     vi.resetAllMocks();
     api.post.mockResolvedValueOnce({ user: { id: 1 }, token: 'test' });
-    TestBed.configureTestingModule({ providers: [{ provide: BloomtimeApiService, useValue: api }] });
+    TestBed.configureTestingModule({ providers: [
+      { provide: BloomtimeApiService, useValue: api },
+      { provide: TimerSoundService, useValue: sound },
+    ] });
   });
 
   afterEach(() => {
@@ -64,6 +69,54 @@ describe('global focus session', () => {
     expect(api.patch).toHaveBeenCalledWith('/sessions/7/complete');
     expect(store.lastCompleted()).toEqual(completed);
     expect(store.activeSession()).toBeNull();
+    expect(sound.complete).toHaveBeenCalledExactlyOnceWith(1, 7);
+    await vi.advanceTimersByTimeAsync(10000);
+    api.get.mockResolvedValueOnce([completed]);
+    await store.loadSessions();
+    expect(sound.complete).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not announce historical completed sessions on restoration', async () => {
+    await restore([completed]);
+    expect(sound.complete).not.toHaveBeenCalled();
+  });
+
+  it('announces a running session completed during synchronization only once', async () => {
+    const store = await restore([running]);
+    api.get.mockResolvedValue([completed]);
+    await store.loadSessions();
+    await store.loadSessions();
+    expect(sound.complete).toHaveBeenCalledExactlyOnceWith(1, 7);
+  });
+
+  it.each(['pause', 'cancel', 'reset'] as const)('does not play on %s', async action => {
+    const store = await restore([running]);
+    api.patch.mockResolvedValueOnce({ ...running, status: action === 'cancel' ? 'CANCELLED' : 'PAUSED' });
+    if (action === 'pause') await store.pauseSession(7);
+    if (action === 'cancel') await store.cancelSession(7);
+    if (action === 'reset') await store.resetSession(7);
+    expect(sound.complete).not.toHaveBeenCalled();
+  });
+
+  it.each(['pause', 'cancel', 'reset'] as const)('keeps %s silent if completion wins a server conflict', async action => {
+    const store = await restore([running]);
+    api.patch.mockRejectedValueOnce(new BloomtimeApiError('Already completed', 409));
+    api.get.mockResolvedValueOnce([completed]);
+    if (action === 'pause') await store.pauseSession(7);
+    if (action === 'cancel') await store.cancelSession(7);
+    if (action === 'reset') await store.resetSession(7);
+    expect(store.lastCompleted()).toEqual(completed);
+    expect(sound.complete).not.toHaveBeenCalled();
+  });
+
+  it('waits for successful confirmation after a failed completion request', async () => {
+    await restore([{ ...running, elapsedSeconds: 1500 }]);
+    api.patch.mockRejectedValueOnce(new Error('Offline'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sound.complete).not.toHaveBeenCalled();
+    api.patch.mockResolvedValueOnce(completed);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sound.complete).toHaveBeenCalledExactlyOnceWith(1, 7);
   });
 
   it('waits for cancellation before creating the replacement', async () => {

@@ -6,6 +6,7 @@ import { BloomtimeApiError, BloomtimeApiService } from './core/bloomtime-api.ser
 import type { GardenObject, GardenSnapshot } from './core/bloomtime-data.service';
 import { gridToScreen, PERSONAL_ISO_BASIS, YOUCODE_ISO_BASIS } from './core/isometric-world';
 import { GardenStore } from './core/garden.store';
+import { TimerSoundService } from './core/timer-sound.service';
 import { vi } from 'vitest';
 
 describe('App', () => {
@@ -98,6 +99,29 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  it('keeps completion audio and the message working after leaving the focus page', async () => {
+    const fixture = await render('/focus');
+    const store = TestBed.inject(GardenStore);
+    const active = { ...store.activeSession()!, status: 'RUNNING' as const };
+    store.sessions.set([active]);
+    const sound = TestBed.inject(TimerSoundService);
+    const complete = vi.spyOn(sound, 'complete');
+    const settings = fixture.nativeElement.querySelector('app-sound-settings');
+    await TestBed.inject(Router).navigateByUrl('/stats');
+    await settle(fixture);
+    vi.spyOn(TestBed.inject(BloomtimeApiService), 'patch').mockResolvedValueOnce({ ...active, status: 'COMPLETED' });
+    await store.completeSession(active.id);
+    await settle(fixture);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(1, active.id);
+    expect(fixture.nativeElement.textContent).toContain('Great work! Time to take a break.');
+    expect(fixture.nativeElement.querySelector('app-sound-settings')).toBe(settings);
+    await TestBed.inject(Router).navigateByUrl('/focus');
+    await settle(fixture);
+    expect(complete).toHaveBeenCalledTimes(1);
+    clickButton(fixture, 'Dismiss');
+    expect(fixture.nativeElement.textContent).not.toContain('Great work! Time to take a break.');
   });
 
   it('buys an animal and displays its sprite and quantity in inventory without reloading the wallet', async () => {

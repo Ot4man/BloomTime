@@ -4,10 +4,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { GardenStore } from './core/garden.store';
+import { SoundSettings } from './components/sound-settings';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconModule, SoundSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen flex flex-col bg-[#FFF5DF] text-[#35452E]">
@@ -142,8 +143,16 @@ import { GardenStore } from './core/garden.store';
         </div>
       </dialog>
       <main class="flex-1">
+        @if (store.lastCompleted()) {
+          <div role="status" class="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-lg flex-wrap items-center justify-center gap-3 rounded-2xl border border-[#718F43]/40 bg-[#EDF3E0] p-4 text-center text-[#35452E] shadow-lg">
+            <p>Great work! Time to take a break.</p>
+            <button type="button" class="rounded-full border border-[#35452E]/25 px-3 py-1 text-xs"
+              (click)="store.clearLastCompleted()" aria-label="Dismiss completion message">Dismiss</button>
+          </div>
+        }
         <router-outlet />
       </main>
+      <app-sound-settings />
 
       @if (!isGardenWorld()) {
         <footer class="border-t border-[#35452E]/15 bg-[#F4E7CA]/65 py-10">

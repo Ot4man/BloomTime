@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { BloomtimeApiError, BloomtimeApiService } from './bloomtime-api.service';
 import { BLOOM_FLOWERS, type Flower } from './flowers';
+import { TimerSoundService } from './timer-sound.service';
 import {
   computeElapsedSeconds,
   computeGardenStats,
@@ -33,6 +34,7 @@ export class GardenStore {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
   private readonly api = inject(BloomtimeApiService);
+  private readonly sound = inject(TimerSoundService);
 
   // Hold the Bearer access token strictly in memory (never in localStorage or sessionStorage).
   private readonly authToken = signal<string | null>(null);
@@ -203,7 +205,7 @@ export class GardenStore {
     this.syncError.set('');
   }
 
-  async loadSessions(): Promise<void> {
+  async loadSessions(announceCompletion = true): Promise<void> {
     if (!this.isAuthenticated()) {
       this.sessions.set([]);
       return;
@@ -219,7 +221,12 @@ export class GardenStore {
       this.syncClock(this.activeSession());
       if (previous) {
         const updated = list.find((session) => session.id === previous.id);
-        if (updated?.status === 'COMPLETED') this.lastCompleted.set(updated);
+        if (updated?.status === 'COMPLETED') {
+          this.lastCompleted.set(updated);
+          if (announceCompletion && previous.status === 'RUNNING') {
+            this.sound.complete(this.currentUser()!.id, updated.id);
+          }
+        }
       }
       if (this.activeSession()) this.lastCompleted.set(null);
       if (this.replacement()?.id !== this.activeSession()?.id) this.replacement.set(null);
@@ -239,6 +246,7 @@ export class GardenStore {
     durationMinutes: 5 | 15 | 25,
     taskName = '',
   ): Promise<FocusSession | null> {
+    void this.sound.unlock();
     if (!this.isAuthenticated() || this.changingSession() || this.loadingSessions() || this.replacement()) {
       return null;
     }
@@ -308,6 +316,7 @@ export class GardenStore {
   }
 
   async resumeSession(id: number): Promise<void> {
+    void this.sound.unlock();
     await this.updateSession(id, 'resume');
   }
 
@@ -329,6 +338,7 @@ export class GardenStore {
   ): Promise<FocusSession | null> {
     const userId = this.currentUser()?.id;
     if (!userId || this.changingSession()) return null;
+    const previous = this.activeSession();
     this.changingSession.set(true);
     this.syncError.set('');
     try {
@@ -336,12 +346,16 @@ export class GardenStore {
       if (userId !== this.currentUser()?.id) return null;
       this.sessions.update((list) => list.map((session) => session.id === id ? updated : session));
       if (updated.status === 'COMPLETED') this.lastCompleted.set(updated);
+      if (action === 'complete' && updated.status === 'COMPLETED' &&
+          previous?.id === id && previous.status === 'RUNNING') {
+        this.sound.complete(userId, updated.id);
+      }
       this.sessionChanged(updated);
       return updated;
     } catch (error) {
       if (userId !== this.currentUser()?.id) return null;
       if (error instanceof BloomtimeApiError && error.status === 409) {
-        await this.loadSessions();
+        await this.loadSessions(action === 'complete');
         if (this.activeSession()?.id !== id) return null;
       }
       this.syncError.set(error instanceof Error ? error.message : `Could not ${action} session.`);
