@@ -6,8 +6,6 @@ import { TimerSoundService } from './timer-sound.service';
 describe('timer sound', () => {
   const start = vi.fn();
   const stop = vi.fn();
-  const frequencyStart = vi.fn();
-  const frequencyGlide = vi.fn();
   const resume = vi.fn();
   let state = 'running';
   let peak = vi.fn();
@@ -29,7 +27,7 @@ describe('timer sound', () => {
       close = vi.fn().mockResolvedValue(undefined);
       createOscillator = () => ({
         type: 'sine',
-        frequency: { value: 0, setValueAtTime: frequencyStart, exponentialRampToValueAtTime: frequencyGlide },
+        frequency: { value: 0 },
         connect: vi.fn(), disconnect: vi.fn(), start, stop,
       });
       createGain = () => ({
@@ -79,44 +77,41 @@ describe('timer sound', () => {
     expect(sound.enabled()).toBe(false);
   });
 
-  it('plays one birdsong per session and allows independent previews at the selected volume', async () => {
+  it('plays one bell strike per session and allows independent previews at the selected volume', async () => {
     const sound = TestBed.inject(TimerSoundService);
     await sound.unlock();
     sound.setVolume(0.25);
     sound.complete(1, 7);
     sound.complete(1, 7);
-    expect(start).toHaveBeenCalledTimes(4);
-    expect(frequencyStart).toHaveBeenNthCalledWith(1, 1480, 0);
-    expect(frequencyGlide).toHaveBeenNthCalledWith(1, 1930, 0.07);
-    expect(peak).toHaveBeenNthCalledWith(1, 0.25 * 0.12, 0.012);
-    expect(stop).toHaveBeenNthCalledWith(1, 0.2);
-    expect(start).toHaveBeenNthCalledWith(2, 0.23);
+    expect(start).toHaveBeenCalledTimes(3);
+    expect(peak).toHaveBeenNthCalledWith(1, 0.25 * 0.18, 0.025);
+    expect(stop).toHaveBeenNthCalledWith(1, 1.1);
     await sound.preview();
-    expect(start).toHaveBeenCalledTimes(8);
+    expect(start).toHaveBeenCalledTimes(6);
     sound.complete(1, 8);
-    expect(start).toHaveBeenCalledTimes(12);
+    expect(start).toHaveBeenCalledTimes(9);
     expect(contexts).toBe(1);
   });
 
-  it('repeats a confirmed birdsong three times without overlap and stops when disabled', async () => {
+  it('repeats a confirmed bell strike three times without overlap and stops when disabled', async () => {
     vi.useFakeTimers();
     try {
       const sound = TestBed.inject(TimerSoundService);
       await sound.unlock();
       sound.complete(1, 7);
       sound.complete(1, 7);
-      expect(start).toHaveBeenCalledTimes(4);
+      expect(start).toHaveBeenCalledTimes(3);
       await vi.advanceTimersByTimeAsync(2100);
-      expect(start).toHaveBeenCalledTimes(8);
+      expect(start).toHaveBeenCalledTimes(6);
       await vi.advanceTimersByTimeAsync(2100);
-      expect(start).toHaveBeenCalledTimes(12);
+      expect(start).toHaveBeenCalledTimes(9);
       await vi.advanceTimersByTimeAsync(5000);
-      expect(start).toHaveBeenCalledTimes(12);
+      expect(start).toHaveBeenCalledTimes(9);
       sound.complete(1, 8);
-      expect(start).toHaveBeenCalledTimes(16);
+      expect(start).toHaveBeenCalledTimes(12);
       sound.setEnabled(false);
       await vi.advanceTimersByTimeAsync(5000);
-      expect(start).toHaveBeenCalledTimes(16);
+      expect(start).toHaveBeenCalledTimes(12);
     } finally { vi.useRealTimers(); }
   });
 
@@ -144,7 +139,7 @@ describe('timer sound', () => {
     await sound.preview();
     expect(sound.unavailable()).toBe(false);
     sound.complete(1, 7);
-    expect(start).toHaveBeenCalledTimes(4);
+    expect(start).toHaveBeenCalledTimes(3);
   });
 
   it('unlocks on interaction and removes listeners on destruction', async () => {

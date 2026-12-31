@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 
 const STORAGE_KEY = 'bloomtime.sound.v1';
-const BIRDSONG_INTERVAL_MS = 2100;
+const BELL_INTERVAL_MS = 2100;
 
 @Injectable({ providedIn: 'root' })
 export class TimerSoundService {
@@ -83,12 +83,12 @@ export class TimerSoundService {
     this.played.add(key);
     if (!this.canPlay()) return;
     this.stopRepeats();
-    this.playBirdsong();
+    this.playBell();
     for (let repeat = 1; repeat < 3; repeat++) {
       const timer = window.setTimeout(() => {
         this.repeatTimers = this.repeatTimers.filter(pending => pending !== timer);
-        if (this.canPlay()) this.playBirdsong();
-      }, repeat * BIRDSONG_INTERVAL_MS);
+        if (this.canPlay()) this.playBell();
+      }, repeat * BELL_INTERVAL_MS);
       this.repeatTimers.push(timer);
     }
   }
@@ -108,10 +108,10 @@ export class TimerSoundService {
   }
 
   async preview(): Promise<void> {
-    if (await this.unlock()) this.playBirdsong();
+    if (await this.unlock()) this.playBell();
   }
 
-  private playBirdsong(): void {
+  private playBell(): void {
     if (!this.isBrowser || !this.enabled() || this.volume() === 0) return;
     const context = this.context;
     if (!context || context.state !== 'running') {
@@ -119,28 +119,21 @@ export class TimerSoundService {
       return;
     }
     try {
-      const chirps = [
-        { offset: 0, startHz: 1480, peakHz: 1930, endHz: 1640, duration: 0.2, strength: 0.12 },
-        { offset: 0.23, startHz: 1610, peakHz: 2160, endHz: 1780, duration: 0.19, strength: 0.1 },
-        { offset: 0.57, startHz: 1400, peakHz: 1870, endHz: 1580, duration: 0.22, strength: 0.12 },
-        { offset: 0.86, startHz: 1730, peakHz: 2280, endHz: 1940, duration: 0.2, strength: 0.09 },
-      ];
-      for (const chirp of chirps) {
-        const start = context.currentTime + chirp.offset;
+      // A soft bell strike with a short attack and three naturally decaying partials.
+      const start = context.currentTime;
+      for (const [frequency, strength] of [[660, 0.18], [1324, 0.045], [1848, 0.018]]) {
         const oscillator = context.createOscillator();
         const envelope = context.createGain();
         oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(chirp.startHz, start);
-        oscillator.frequency.exponentialRampToValueAtTime(chirp.peakHz, start + 0.07);
-        oscillator.frequency.exponentialRampToValueAtTime(chirp.endHz, start + chirp.duration);
+        oscillator.frequency.value = frequency;
         envelope.gain.setValueAtTime(0, start);
-        envelope.gain.linearRampToValueAtTime(this.volume() * chirp.strength, start + 0.012);
-        envelope.gain.exponentialRampToValueAtTime(0.0001, start + chirp.duration);
+        envelope.gain.linearRampToValueAtTime(this.volume() * strength, start + 0.025);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, start + 1.05);
         oscillator.connect(envelope);
         envelope.connect(context.destination);
         oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
         oscillator.start(start);
-        oscillator.stop(start + chirp.duration);
+        oscillator.stop(start + 1.1);
       }
       this.unavailableState.set(false);
     } catch {
