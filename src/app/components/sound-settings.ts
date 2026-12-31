@@ -23,8 +23,8 @@ import { ThemeSelector } from './theme-controls';
             [value]="sound.volume() * 100" (input)="sound.setVolume(+$any($event.target).value / 100)" />
         </label>
         <button type="button" class="storybook-btn-primary rounded-full px-4 py-2 disabled:opacity-50"
-          [disabled]="!sound.enabled() || sound.volume() === 0" (click)="sound.preview()">Preview gentle bell</button>
-        <p class="text-xs text-bloom-ink-soft">A gentle bell marks the end of your focus session.</p>
+          [disabled]="!sound.enabled() || sound.volume() === 0" (click)="sound.preview()">Preview birdsong</button>
+        <p class="text-xs text-bloom-ink-soft">A soft birdsong marks the end of your focus session.</p>
         @if (sound.unavailable() && sound.enabled()) {
           <p role="status" class="text-xs">Sound is not ready. Try Preview to enable audio in your browser.</p>
         }
