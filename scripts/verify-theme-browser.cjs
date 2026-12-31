@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
   const requested = path.resolve(browserRoot, '.' + decodeURIComponent(url.pathname));
   if (!requested.startsWith(browserRoot + path.sep) && requested !== browserRoot) { res.writeHead(403).end(); return; }
   const file = fs.existsSync(requested) && fs.statSync(requested).isFile() ? requested : path.join(browserRoot, 'index.csr.html');
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon' };
   res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
 });
@@ -118,6 +118,12 @@ async function main() {
       await command('Page.navigate', { url: 'http://127.0.0.1:4173' + route });
       await waitFor(`document.querySelector('app-root main') && document.documentElement.dataset.theme === '${theme}' && document.querySelector('app-sound-settings button')`);
       await delay(route.startsWith('/garden') ? 1200 : 350);
+      if (route.startsWith('/garden')) {
+        const expected = route.includes('shared=3')
+          ? (theme === 'dark' ? 'youcode-night.jpeg' : 'youcode-lawn.png')
+          : (theme === 'dark' ? 'personal-night.jpeg' : 'personal-cottage.png');
+        await waitFor(`document.querySelector('.touch-none img')?.src.endsWith('${expected}') && document.querySelector('.touch-none img')?.complete`);
+      }
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false, 'Overflow ' + route);
       const name = theme + '-' + (route.slice(1).replace(/[^a-z0-9]/g, '-') || 'landing');
       await capture(name);
@@ -131,6 +137,12 @@ async function main() {
       if (route === '/garden') {
         await evaluate(`document.querySelector('button[aria-label="Settings"]').click()`);
         await capture(theme + '-garden-settings');
+        const requestsBeforeSwitch = apiRequests;
+        await clickText(theme === 'dark' ? 'Light' : 'Dark');
+        await clickText(theme === 'dark' ? 'Dark' : 'Light');
+        const expected = theme === 'dark' ? 'personal-night.jpeg' : 'personal-cottage.png';
+        await waitFor(`document.querySelector('.touch-none img')?.src.endsWith('${expected}')`);
+        assert.equal(apiRequests, requestsBeforeSwitch, 'Garden theme switches must not issue API requests');
       }
       if (route === '/focus') {
         await evaluate(`document.querySelector('app-sound-settings details').open = true`);

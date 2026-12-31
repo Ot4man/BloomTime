@@ -18,7 +18,6 @@ import { MatIconModule } from '@angular/material/icon';
 import {
   PERSONAL_ISO_BASIS,
   PERSONAL_GARDEN_IMAGE_PATH,
-  YOUCODE_GARDEN_IMAGE_PATH,
   YOUCODE_ISO_BASIS,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -53,6 +52,8 @@ import { IsoStatusPanel } from './iso-status-panel';
 import { IsoTimerPanel } from './iso-timer-panel';
 import { IsoToolbar, type GardenToolMode } from './iso-toolbar';
 import { ThemeSelector } from '../theme-controls';
+import { ThemeService } from '../../core/theme.service';
+import { GardenBackgroundService } from '../../core/garden-background.service';
 
 @Component({
   selector: 'app-iso-garden-world',
@@ -113,7 +114,7 @@ import { ThemeSelector } from '../theme-controls';
           [style.transform]="stageTransform()"
         >
             <img
-              [src]="isYouCode() ? youcodeImagePath : personalImagePath"
+              [src]="backgroundPath()"
               [alt]="isYouCode() ? 'YouCode Community Garden' : 'Nature Garden'"
               draggable="false"
               class="pointer-events-none block h-full w-full select-none"
@@ -562,11 +563,13 @@ export class IsoGardenWorld {
   private readonly dataApi = inject(BloomtimeDataService);
   protected readonly economy = inject(EconomyStore);
   protected readonly auth = inject(GardenStore);
+  private readonly theme = inject(ThemeService);
+  private readonly background = inject(GardenBackgroundService);
 
   protected readonly worldWidth = WORLD_WIDTH;
   protected readonly worldHeight = WORLD_HEIGHT;
-  protected readonly personalImagePath = PERSONAL_GARDEN_IMAGE_PATH;
-  protected readonly youcodeImagePath = YOUCODE_GARDEN_IMAGE_PATH;
+  protected readonly backgroundPath = signal(PERSONAL_GARDEN_IMAGE_PATH);
+  private backgroundGeneration = 0;
   protected readonly gardenTarget = toSignal(
     this.route.queryParamMap.pipe(
       map((params) => this.resolveTarget(params)),
@@ -664,6 +667,20 @@ export class IsoGardenWorld {
   private preselectedItem: string | null = null;
 
   constructor() {
+    effect(() => {
+      const snapshot = this.gardenSnapshot();
+      const dark = this.theme.resolved() === 'dark';
+      const generation = ++this.backgroundGeneration;
+      if (!snapshot) return;
+      const day = this.background.dayPath(snapshot.communityCampus);
+      if (!dark || !this.isBrowser) {
+        this.backgroundPath.set(day);
+      } else {
+        void this.background.path(snapshot.communityCampus, true).then(path => {
+          if (generation === this.backgroundGeneration) this.backgroundPath.set(path);
+        });
+      }
+    });
     if (this.isBrowser) {
       effect(() => {
         if (this.gardenSnapshot()) this.fitCameraToViewport();
@@ -671,6 +688,7 @@ export class IsoGardenWorld {
       window.addEventListener('resize', this.handleWindowResize);
       this.destroyRef.onDestroy(() => {
         this.loadGeneration++;
+        this.backgroundGeneration++;
         window.removeEventListener('resize', this.handleWindowResize);
         if (this.fitTimer !== null) window.clearTimeout(this.fitTimer);
         if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
@@ -769,8 +787,14 @@ export class IsoGardenWorld {
     try {
       const snapshot = await this.dataApi.getGarden(target);
       if (generation !== this.loadGeneration || target !== this.gardenTarget()) return;
-      await this.preloadBackground(snapshot.communityCampus ? this.youcodeImagePath : this.personalImagePath);
+      const darkAtLoad = this.theme.resolved() === 'dark';
+      const [backgroundPath] = await Promise.all([
+        this.background.path(snapshot.communityCampus, darkAtLoad),
+        this.preloadBackground(this.background.dayPath(snapshot.communityCampus)),
+      ]);
       if (generation !== this.loadGeneration || target !== this.gardenTarget()) return;
+      this.backgroundPath.set((this.theme.resolved() === 'dark') === darkAtLoad
+        ? backgroundPath : this.background.dayPath(snapshot.communityCampus));
       this.applyGardenSnapshot(snapshot);
       if (target.kind === 'visit' || !snapshot.canEdit || !snapshot.role) return;
       await this.economy.refresh();
