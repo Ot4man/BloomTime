@@ -96,6 +96,31 @@ describe('BloomTime browser API', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
+  it('uses safe messages for network failures and non-JSON server errors', async () => {
+    const fetch = vi.fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('SQL password=secret', { status: 500 }));
+    vi.stubGlobal('fetch', fetch);
+    const api = TestBed.inject(BloomtimeApiService);
+    await expect(api.get('/garden')).rejects.toMatchObject({ status: 0, message: expect.stringContaining('connection') });
+    await expect(api.get('/garden')).rejects.toMatchObject({ status: 500, message: expect.not.stringContaining('secret') });
+  });
+
+  it('times out a stalled request without retrying it', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn((_path: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    vi.stubGlobal('fetch', fetch);
+    const api = TestBed.inject(BloomtimeApiService);
+    const request = api.post('/economy/exchanges', { xp: 100 });
+    const result = expect(request).rejects.toMatchObject({ status: 408 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it('reuses an uncertain exchange key and applies the returned wallet only once', async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json(session))

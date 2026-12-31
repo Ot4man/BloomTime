@@ -1,5 +1,7 @@
 import { Injectable } from '@angular/core';
 
+const REQUEST_TIMEOUT_MS = 20_000;
+
 export class BloomtimeApiError extends Error {
   constructor(
     message: string,
@@ -60,28 +62,41 @@ export class BloomtimeApiService {
       headers.set('Authorization', `Bearer ${token}`);
     }
 
-    const response = await fetch(`/api${path}`, {
-      ...init,
-      headers,
-      credentials: 'include',
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`/api${path}`, {
+        ...init,
+        headers,
+        credentials: 'include',
+        signal: controller.signal,
+      });
+    } catch {
+      throw new BloomtimeApiError(
+        controller.signal.aborted
+          ? 'The request timed out. Please try again.'
+          : 'Cannot reach BloomTime. Check your connection and try again.',
+        controller.signal.aborted ? 408 : 0,
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
 
     if (!response.ok) {
       // A delayed response from a previous login must not invalidate the new session.
       if (response.status === 401 && token && token === this.accessToken) {
         this.onUnauthorized?.();
       }
-      let message = `Request failed (${response.status}).`;
+      let message = this.defaultMessage(response.status);
       const text = await response.text();
       if (text) {
         try {
           const payload = JSON.parse(text) as { message?: unknown };
-          if (typeof payload.message === 'string') {
-            message = payload.message;
+          if (typeof payload.message === 'string' && payload.message.trim()) {
+            message = payload.message.trim();
           }
-        } catch {
-          message = text;
-        }
+        } catch { /* Non-JSON server responses can contain internal details. */ }
       }
       throw new BloomtimeApiError(message, response.status);
     }
@@ -90,5 +105,14 @@ export class BloomtimeApiService {
       return undefined as T;
     }
     return (await response.json()) as T;
+  }
+
+  private defaultMessage(status: number): string {
+    if (status === 401) return 'Your session has expired. Please sign in again.';
+    if (status === 403) return 'You do not have permission to do that.';
+    if (status === 404) return 'The requested item was not found.';
+    if (status === 409) return 'This item changed. Refresh and try again.';
+    if (status >= 500) return 'BloomTime is temporarily unavailable. Please try again.';
+    return 'The request could not be completed. Please try again.';
   }
 }
