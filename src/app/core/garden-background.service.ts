@@ -16,13 +16,26 @@ export class GardenBackgroundService {
     const day = this.dayPath(communityCampus);
     if (!dark) return day;
     const night = communityCampus ? YOUCODE_NIGHT_IMAGE_PATH : PERSONAL_NIGHT_IMAGE_PATH;
-    let ready = this.cached.get(night);
+    return await this.preload(night) ? night : day;
+  }
+
+  async preloadDay(communityCampus: boolean): Promise<void> {
+    if (!await this.preload(this.dayPath(communityCampus))) {
+      throw new Error('The garden background could not load. Please try again.');
+    }
+  }
+
+  private preload(path: string): Promise<boolean> {
+    let ready = this.cached.get(path);
     if (!ready) {
       const image = new Image();
-      image.src = night;
-      ready = image.decode().then(() => true, () => false);
-      this.cached.set(night, ready);
+      image.src = path;
+      ready = image.decode().then(() => true, () => {
+        this.cached.delete(path);
+        return false;
+      });
+      this.cached.set(path, ready);
     }
-    return await ready ? night : day;
+    return ready;
   }
 }

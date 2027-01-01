@@ -663,7 +663,6 @@ export class IsoGardenWorld {
   private popTimer: number | null = null;
   private fitTimer: number | null = null;
   private loadGeneration = 0;
-  private readonly backgrounds = new Map<string, Promise<void>>();
   private preselectedItem: string | null = null;
 
   constructor() {
@@ -790,7 +789,7 @@ export class IsoGardenWorld {
       const darkAtLoad = this.theme.resolved() === 'dark';
       const [backgroundPath] = await Promise.all([
         this.background.path(snapshot.communityCampus, darkAtLoad),
-        this.preloadBackground(this.background.dayPath(snapshot.communityCampus)),
+        this.background.preloadDay(snapshot.communityCampus),
       ]);
       if (generation !== this.loadGeneration || target !== this.gardenTarget()) return;
       this.backgroundPath.set((this.theme.resolved() === 'dark') === darkAtLoad
@@ -871,19 +870,6 @@ export class IsoGardenWorld {
     this.confirmRemoveId.set(null);
     this.toolMode.set('SELECT');
     this.settingsOpen.set(false);
-  }
-
-  private preloadBackground(path: string): Promise<void> {
-    const cached = this.backgrounds.get(path);
-    if (cached) return cached;
-    const image = new Image();
-    image.src = path;
-    const ready = image.decode().catch(() => {
-      this.backgrounds.delete(path);
-      throw new Error('The garden background could not load. Please try again.');
-    });
-    this.backgrounds.set(path, ready);
-    return ready;
   }
 
   private applyGardenSnapshot(snapshot: GardenSnapshot): void {

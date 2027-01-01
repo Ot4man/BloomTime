@@ -106,6 +106,38 @@ describe('BloomTime browser API', () => {
     await expect(api.get('/garden')).rejects.toMatchObject({ status: 500, message: expect.not.stringContaining('secret') });
   });
 
+  it('shows the first validation field and rejects malformed success responses safely', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 'VALIDATION_ERROR', message: 'Validation failed',
+        fieldErrors: { displayName: 'must not be blank' } }, { status: 400 }))
+      .mockResolvedValueOnce(new Response('<html>internal</html>', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    const api = TestBed.inject(BloomtimeApiService);
+    await expect(api.post('/auth/register', {})).rejects.toMatchObject({
+      status: 400, code: 'VALIDATION_ERROR', message: 'Please check displayName: must not be blank',
+    });
+    await expect(api.get('/flowers')).rejects.toMatchObject({ status: 502,
+      message: 'BloomTime returned an invalid response. Please try again.' });
+  });
+
+  it('times out when a response body stalls after headers', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn((_path: string, init: RequestInit) => Promise.resolve({
+        ok: false, status: 503,
+        text: () => new Promise<string>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }),
+      } as Response));
+      vi.stubGlobal('fetch', fetch);
+      const request = TestBed.inject(BloomtimeApiService).get('/garden');
+      const result = expect(request).rejects.toMatchObject({ status: 408 });
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('times out a stalled request without retrying it', async () => {
     vi.useFakeTimers();
     const fetch = vi.fn((_path: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {

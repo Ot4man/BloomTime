@@ -6,6 +6,7 @@ export class BloomtimeApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'BloomtimeApiError';
@@ -64,15 +65,50 @@ export class BloomtimeApiService {
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    let response: Response;
     try {
-      response = await fetch(`/api${path}`, {
+      const response = await fetch(`/api${path}`, {
         ...init,
         headers,
         credentials: 'include',
         signal: controller.signal,
       });
-    } catch {
+
+      if (!response.ok) {
+        // A delayed response from a previous login must not invalidate the new session.
+        if (response.status === 401 && token && token === this.accessToken) {
+          this.onUnauthorized?.();
+        }
+        let message = this.defaultMessage(response.status);
+        let code: string | undefined;
+        const body = await response.text();
+        if (body) {
+          try {
+            const payload: unknown = JSON.parse(body);
+            if (payload && typeof payload === 'object') {
+              const error = payload as { message?: unknown; code?: unknown; fieldErrors?: unknown };
+              if (typeof error.message === 'string' && error.message.trim()) message = error.message.trim();
+              if (typeof error.code === 'string') code = error.code;
+              if (response.status === 400 && error.fieldErrors && typeof error.fieldErrors === 'object') {
+                const fields = Object.entries(error.fieldErrors).find(([, value]) => typeof value === 'string');
+                if (fields) message = `Please check ${fields[0]}: ${fields[1]}`;
+              }
+            }
+          } catch { /* Non-JSON server responses can contain internal details. */ }
+        }
+        throw new BloomtimeApiError(message, response.status, code);
+      }
+
+      if (response.status === 204) {
+        return undefined as T;
+      }
+      try {
+        return (await response.json()) as T;
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        throw new BloomtimeApiError('BloomTime returned an invalid response. Please try again.', 502);
+      }
+    } catch (error) {
+      if (error instanceof BloomtimeApiError) throw error;
       throw new BloomtimeApiError(
         controller.signal.aborted
           ? 'The request timed out. Please try again.'
@@ -82,29 +118,6 @@ export class BloomtimeApiService {
     } finally {
       clearTimeout(timeout);
     }
-
-    if (!response.ok) {
-      // A delayed response from a previous login must not invalidate the new session.
-      if (response.status === 401 && token && token === this.accessToken) {
-        this.onUnauthorized?.();
-      }
-      let message = this.defaultMessage(response.status);
-      const text = await response.text();
-      if (text) {
-        try {
-          const payload = JSON.parse(text) as { message?: unknown };
-          if (typeof payload.message === 'string' && payload.message.trim()) {
-            message = payload.message.trim();
-          }
-        } catch { /* Non-JSON server responses can contain internal details. */ }
-      }
-      throw new BloomtimeApiError(message, response.status);
-    }
-
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    return (await response.json()) as T;
   }
 
   private defaultMessage(status: number): string {

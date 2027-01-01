@@ -23,3 +23,15 @@ it('uses the original day image if night preload fails', async () => {
   const backgrounds = TestBed.inject(GardenBackgroundService);
   expect(await backgrounds.path(false, true)).toBe(PERSONAL_GARDEN_IMAGE_PATH);
 });
+
+it('shares day and night image decoding and retries a failed image', async () => {
+  const decode = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+  const paths: string[] = [];
+  vi.stubGlobal('Image', class { set src(path: string) { paths.push(path); } decode = decode; });
+  const backgrounds = TestBed.inject(GardenBackgroundService);
+  await expect(backgrounds.preloadDay(false)).rejects.toThrow('The garden background could not load.');
+  await backgrounds.preloadDay(false);
+  await backgrounds.preloadDay(false);
+  expect(paths).toEqual([PERSONAL_GARDEN_IMAGE_PATH, PERSONAL_GARDEN_IMAGE_PATH]);
+  expect(decode).toHaveBeenCalledTimes(2);
+});
