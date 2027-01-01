@@ -1,6 +1,7 @@
 package com.bloomtime.security;
 
 import com.bloomtime.repository.UserRepository;
+import com.bloomtime.exception.ApiErrorWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,6 +10,11 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import io.jsonwebtoken.JwtException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -18,13 +24,16 @@ import java.util.List;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final ApiErrorWriter errorWriter;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository, ApiErrorWriter errorWriter) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.errorWriter = errorWriter;
     }
 
     @Override
@@ -54,6 +63,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         } catch (JwtException | IllegalArgumentException ignored) {
             SecurityContextHolder.clearContext();
+        } catch (DataAccessResourceFailureException | CannotCreateTransactionException ex) {
+            SecurityContextHolder.clearContext();
+            log.error("Database unavailable during authentication: {}", ex.getClass().getName());
+            errorWriter.write(request, response, HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
+                    "BloomTime is temporarily unavailable. Please try again.");
+            return;
         }
 
         filterChain.doFilter(request, response);

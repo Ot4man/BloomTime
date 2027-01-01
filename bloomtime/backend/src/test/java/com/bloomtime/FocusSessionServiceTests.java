@@ -147,7 +147,10 @@ class FocusSessionServiceTests {
         String update = """
                 {"displayName":"Alice Rose","username":"alice_rose","biography":"Hello","avatar":"fox"}
                 """;
-        mvc.perform(get("/api/profile")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/profile")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.path").value("/api/profile"))
+                .andExpect(jsonPath("$.timestamp").exists());
         mvc.perform(put("/api/profile").header("Authorization", alice).contentType("application/json").content(update))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.avatar").value("fox"));
         mvc.perform(get("/api/profile").header("Authorization", alice))
@@ -180,7 +183,9 @@ class FocusSessionServiceTests {
     void adminCanBlockAndRestoreButOldSessionsStayRevoked() throws Exception {
         String bob = bearer("bob");
         mvc.perform(get("/api/admin/overview")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/admin/overview").header("Authorization", bob)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/overview").header("Authorization", bob)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.path").value("/api/admin/overview"));
         for (String path : java.util.List.of("users", "gardens")) {
             mvc.perform(get("/api/admin/" + path).header("Authorization", bob)).andExpect(status().isForbidden());
         }
