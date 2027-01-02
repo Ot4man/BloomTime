@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://bloomtime-backend.rimbra.live/api/:path*"
+      "destination": "https://bloomtime-api-v11-2cb8c4c5.reverhost.com/api/:path*"
     },
     {
       "source": "/:path*",
